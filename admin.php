@@ -1599,8 +1599,9 @@ function slim_snippets_cs_section() {
 		$embeds = slim_snippets_cs_embeds( $plan );
 		/* translators: %s: example PHP code */
 		$elsewhere = sprintf( __( 'Theme files, plugin files, and theme and plugin settings are not searched, so check them too for code such as %s.', 'slim-snippets' ), 'do_shortcode( \'[code_snippet id=…]\' ), code_snippets() or Code_Snippets\\get_snippet()' );
+		// A warning even when nothing is found: theme and plugin files still need checking.
 		?>
-		<div class="notice <?php echo $embeds ? 'notice-warning' : 'notice-info'; ?> inline">
+		<div class="notice notice-warning inline">
 			<?php if ( $embeds ) : ?>
 				<p><strong><?php esc_html_e( 'Replace these before you migrate', 'slim-snippets' ); ?></strong></p>
 				<p><?php esc_html_e( 'They use a Code Snippets shortcode, block, Elementor widget or function. Once the Code Snippets plugin is deactivated, a shortcode shows as plain text, a block or widget shows nothing, and a call to one of its functions fails.', 'slim-snippets' ); ?></p>
