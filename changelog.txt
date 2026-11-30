@@ -2,6 +2,9 @@
 
 Every release, newest first. `readme.txt` lists only the current release.
 
+= 1.4.1 | 2026-11-30 =
+* Added accessibility improvements.
+
 = 1.4.0 | 2026-11-29 =
 * Added a list to the migration page of what uses Code Snippets shortcodes, blocks, widgets, or functions.
 * Updated the migration and import to copy snippets that use a Code Snippets condition inactive.
