@@ -1392,6 +1392,47 @@ function slim_snippets_cs_plan( $rows = null, $pro = null ) {
 }
 
 /**
+ * Posts that show a Code Snippets snippet through its shortcodes, blocks or
+ * Elementor widgets. Once Code Snippets is deactivated, a shortcode shows as
+ * plain text and a block or widget shows nothing.
+ *
+ * @return int[] Post IDs.
+ */
+function slim_snippets_cs_embeds() {
+	global $wpdb;
+	// Snippet code and its revisions are not content. Drafts are: they may be published later.
+	return array_map(
+		'intval',
+		$wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- One search, only on the Import / Export page while Code Snippets is active.
+			$wpdb->prepare(
+				"SELECT p.ID FROM {$wpdb->posts} p
+				WHERE p.post_type NOT IN ( 'revision', 'slim_snippet', 'snippet_revision' )
+				AND p.post_status NOT IN ( 'trash', 'auto-draft', 'inherit' )
+				AND ( p.post_content LIKE %s OR p.post_content LIKE %s
+					OR EXISTS ( SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = '_elementor_data' AND m.meta_value LIKE %s ) )
+				ORDER BY p.post_type, p.post_title",
+				'%' . $wpdb->esc_like( '[code_snippet' ) . '%',
+				'%' . $wpdb->esc_like( '<!-- wp:code-snippets/' ) . '%',
+				'%' . $wpdb->esc_like( '"widgetType":"code-snippets-' ) . '%'
+			)
+		)
+	);
+}
+
+/**
+ * A post's title and type, for example "About (Page)".
+ *
+ * @param int $post_id Post ID.
+ * @return string Plain text.
+ */
+function slim_snippets_post_label( $post_id ) {
+	$title = wp_strip_all_tags( get_the_title( $post_id ) );
+	$title = '' === $title ? __( '(no title)', 'slim-snippets' ) : $title;
+	$type  = get_post_type_object( get_post_type( $post_id ) );
+	return $type ? $title . ' (' . $type->labels->singular_name . ')' : $title;
+}
+
+/**
  * Why each Code Snippets copy cannot be activated, without running it. The
  * copies skip the test run and function_exists(): Code Snippets already ran
  * the same code in this request, so those would always fail. What is checked
@@ -1447,6 +1488,7 @@ function slim_snippets_cs_section() {
 	$review  = array_filter( array_column( $plan, 'review' ) );
 	$assets  = array_filter( array_column( $plan, 'free_asset' ) );
 	$conds   = array_filter( array_column( $plan, 'conditional' ) );
+	$embeds  = $network ? array() : slim_snippets_cs_embeds(); // Network-activated, Code Snippets keeps running.
 	?>
 	<h2 id="migrate"><?php esc_html_e( 'Migrate from Code Snippets', 'slim-snippets' ); ?></h2>
 	<ul class="ul-disc">
@@ -1473,6 +1515,19 @@ function slim_snippets_cs_section() {
 		<li><?php esc_html_e( 'The Code Snippets plugin and its snippets are not changed or deleted. To switch back, deactivate Slim Snippets first, then reactivate Code Snippets. With both plugins active, the same snippets run twice, and a snippet that declares a function or class causes a fatal error.', 'slim-snippets' ); ?></li>
 		<?php if ( $review && ! $network ) : ?>
 			<li><?php esc_html_e( 'Snippets with a "view snippet" link below are not migrated. Once the Code Snippets plugin is deactivated, the active ones stop running and none of them can be viewed there. Open each one before you migrate.', 'slim-snippets' ); ?></li>
+		<?php endif; ?>
+		<?php if ( $embeds ) : ?>
+			<li>
+				<strong><?php esc_html_e( 'These use a Code Snippets shortcode, block or Elementor widget. Once the Code Snippets plugin is deactivated, a shortcode shows as plain text and a block or widget shows nothing, so replace them before you migrate:', 'slim-snippets' ); ?></strong>
+				<ul class="ul-disc">
+					<?php
+					foreach ( $embeds as $post_id ) :
+						$link = get_edit_post_link( $post_id );
+						?>
+						<li><?php echo $link ? '<a href="' . esc_url( $link ) . '">' . esc_html( slim_snippets_post_label( $post_id ) ) . '</a>' : esc_html( slim_snippets_post_label( $post_id ) ); ?></li>
+					<?php endforeach; ?>
+				</ul>
+			</li>
 		<?php endif; ?>
 		<?php if ( $network ) : ?>
 			<li><strong><?php esc_html_e( 'The Code Snippets plugin is network-activated, so it is not deactivated here and every snippet is copied inactive.', 'slim-snippets' ); ?></strong></li>
@@ -1661,6 +1716,10 @@ add_action(
 		$file = plugin_basename( CODE_SNIPPETS_FILE );
 		if ( ! is_plugin_active_for_network( $file ) ) {
 			deactivate_plugins( $file );
+			foreach ( slim_snippets_cs_embeds() as $post_id ) {
+				/* translators: %s: post title and type, for example "About (Page)" */
+				$notes[] = sprintf( __( '%s uses a Code Snippets shortcode, block or Elementor widget, which no longer works', 'slim-snippets' ), slim_snippets_post_label( $post_id ) );
+			}
 		}
 		foreach ( array_keys( $errors, '', true ) as $id ) {
 			delete_post_meta( $id, '_slim_snippets_error' );

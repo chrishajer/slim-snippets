@@ -493,6 +493,25 @@ $check(
 	'not-migrated snippets flagged for review; conditional ones copied inactive with a note: ' . wp_json_encode( array( array_column( $review_plan, 'review' ), array_column( $review_plan, 'result' ), $cond_counts, $cond_notes ) )
 );
 
+// Pages that show Code Snippets snippets through a shortcode, block or
+// Elementor widget are listed on the migration page; others are not.
+$embed_page = function ( $content, $meta = array() ) use ( &$slim_made ) {
+	$id          = wp_insert_post( wp_slash( array( 'post_type' => 'page', 'post_status' => 'draft', 'post_title' => 'slim check embed', 'post_content' => $content, 'meta_input' => $meta ) ) );
+	$slim_made[] = $id;
+	return $id;
+};
+$embeds = array(
+	$embed_page( 'a [code_snippet id=3] b' ),
+	$embed_page( '<!-- wp:code-snippets/source {"snippet_id":3} /-->' ),
+	$embed_page( '', array( '_elementor_data' => '[{"widgetType":"code-snippets-content"}]' ) ),
+);
+$plain = $embed_page( '[gallery] code_snippet', array( '_elementor_data' => '[{"widgetType":"text-editor"}]' ) );
+$found = slim_snippets_cs_embeds();
+$check(
+	! array_diff( $embeds, $found ) && ! in_array( $plain, $found, true ) && 'slim check embed (Page)' === slim_snippets_post_label( $plain ),
+	'pages with Code Snippets shortcodes, blocks or widgets are listed: ' . wp_json_encode( array_values( array_intersect( array_merge( $embeds, array( $plain ) ), $found ) ) )
+);
+
 // 26. Active CSS and JavaScript snippets are copied inactive from the free
 // Code Snippets plugin, which never ran them, and active from Pro, which did.
 $asset_rows = array(
