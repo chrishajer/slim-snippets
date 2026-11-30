@@ -1406,7 +1406,7 @@ function slim_snippets_cs_plan( $rows = null, $pro = null ) {
  * @return array[] Each array( label, edit URL or '' ).
  */
 function slim_snippets_cs_embeds( $plan = array() ) {
-	global $wpdb;
+	global $wpdb, $wp_registered_sidebars;
 	$needles = array( '[code_snippet', '<!-- wp:code-snippets/', '"widgetType":"code-snippets-', 'code_snippets(', 'Code_Snippets\\' );
 	$has     = fn( $text ) => (bool) array_filter( $needles, fn( $needle ) => false !== stripos( (string) $text, $needle ) );
 	$likes   = array_map( fn( $needle ) => '%' . $wpdb->esc_like( $needle ) . '%', $needles );
@@ -1438,10 +1438,30 @@ function slim_snippets_cs_embeds( $plan = array() ) {
 			(string) get_edit_post_link( $id, 'raw' ),
 		);
 	}
-	foreach ( array( 'widget_block', 'widget_text', 'widget_custom_html' ) as $option ) {
-		if ( $has( maybe_serialize( get_option( $option ) ) ) ) {
-			$found[] = array( __( 'Widgets', 'slim-snippets' ), current_theme_supports( 'widgets' ) ? admin_url( 'widgets.php' ) : '' );
-			break;
+	// Each widget by its title, type and widget area, for example
+	// "Opening hours (Text widget in Footer)". Widget IDs are "<type>-<number>".
+	$areas = (array) get_option( 'sidebars_widgets', array() );
+	$link  = current_theme_supports( 'widgets' ) ? admin_url( 'widgets.php' ) : '';
+	$types = array(
+		'block'       => __( 'Block widget', 'slim-snippets' ),
+		'text'        => __( 'Text widget', 'slim-snippets' ),
+		'custom_html' => __( 'Custom HTML widget', 'slim-snippets' ),
+	);
+	foreach ( $types as $base => $type ) {
+		foreach ( (array) get_option( 'widget_' . $base, array() ) as $number => $widget ) {
+			if ( ! is_int( $number ) || ! $has( maybe_serialize( $widget ) ) ) {
+				continue;
+			}
+			$label = $type;
+			foreach ( $areas as $area => $ids ) {
+				if ( in_array( $base . '-' . $number, (array) $ids, true ) ) {
+					$name = 'wp_inactive_widgets' === $area ? __( 'Inactive widgets', 'slim-snippets' ) : ( isset( $wp_registered_sidebars[ $area ]['name'] ) ? $wp_registered_sidebars[ $area ]['name'] : $area );
+					/* translators: 1: for example "Text widget", 2: widget area, for example "Footer" */
+					$label = sprintf( __( '%1$s in %2$s', 'slim-snippets' ), $type, $name );
+				}
+			}
+			$title   = isset( $widget['title'] ) ? trim( wp_strip_all_tags( (string) $widget['title'] ) ) : '';
+			$found[] = array( '' === $title ? $label : $title . ' (' . $label . ')', $link );
 		}
 	}
 	foreach ( $plan as $item ) {
@@ -1747,7 +1767,7 @@ add_action(
 			deactivate_plugins( $file );
 			// The copies are Slim Snippets snippets now, so only posts are searched, not the plan.
 			foreach ( slim_snippets_cs_embeds() as list( $label ) ) {
-				/* translators: %s: for example "About (Page)" or "Widgets" */
+				/* translators: %s: for example "About (Page)" or "Opening hours (Text widget in Footer)" */
 				$notes[] = sprintf( __( '%s uses a Code Snippets shortcode, block, Elementor widget or function, which no longer works', 'slim-snippets' ), $label );
 			}
 		}

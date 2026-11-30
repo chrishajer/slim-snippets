@@ -509,8 +509,15 @@ $embeds  = array(
 	$make( "echo do_shortcode( '[code_snippet id=5]' );" ),
 );
 $plain   = $embed_page( '[gallery] code_snippet', array( '_elementor_data' => '[{"widgetType":"text-editor"}]' ) );
-$widgets = fn() => array( 2 => array( 'content' => '<!-- wp:code-snippets/content {"snippet_id":3} /-->' ) );
-add_filter( 'pre_option_widget_block', $widgets );
+// Widgets are named by title, type and widget area.
+$widgets = array(
+	'widget_block'     => fn() => array( 2 => array( 'content' => '<!-- wp:code-snippets/content {"snippet_id":3} /-->' ) ),
+	'widget_text'      => fn() => array( 3 => array( 'title' => 'slim check hours', 'text' => '[code_snippet id=6]' ), 4 => array( 'title' => 'slim check plain', 'text' => 'hi' ), '_multiwidget' => 1 ),
+	'sidebars_widgets' => fn() => array( 'wp_inactive_widgets' => array( 'text-3', 'text-4' ), 'array_version' => 3 ),
+);
+foreach ( $widgets as $option => $value ) {
+	add_filter( 'pre_option_' . $option, $value );
+}
 $found = slim_snippets_cs_embeds(
 	array(
 		array( 'status' => 'active', 'snippet' => array( 'name' => 'cs caller', 'code' => '$s = Code_Snippets\get_snippet( 3 );' ) ),
@@ -518,12 +525,14 @@ $found = slim_snippets_cs_embeds(
 		array( 'status' => 'active', 'snippet' => array( 'name' => 'cs plain', 'code' => '// code snippets' ) ),
 	)
 );
-remove_filter( 'pre_option_widget_block', $widgets );
+foreach ( $widgets as $option => $value ) {
+	remove_filter( 'pre_option_' . $option, $value );
+}
 $links  = array_column( $found, 1 );
 $labels = array_column( $found, 0 );
 $check(
 	! array_diff( array_map( fn( $id ) => get_edit_post_link( $id, 'raw' ), $embeds ), $links ) && ! in_array( get_edit_post_link( $plain, 'raw' ), $links, true )
-	&& in_array( 'slim check embed (Page)', $labels, true ) && in_array( 'Widgets', $labels, true )
+	&& in_array( 'slim check embed (Page)', $labels, true ) && in_array( 'Block widget', $labels, true ) && in_array( 'slim check hours (Text widget in Inactive widgets)', $labels, true ) && ! preg_grep( '/slim check plain/', $labels )
 	&& in_array( 'cs caller (Code Snippets snippet)', $labels, true ) && ! preg_grep( '/^cs (gone caller|plain)/', $labels ),
 	'uses of Code Snippets shortcodes, blocks, widgets and functions are listed: ' . wp_json_encode( array_values( array_diff( $labels, array( 'slim check embed (Page)' ) ) ) )
 );
