@@ -158,24 +158,36 @@ function slim_snippets_admin_notices() {
 		} elseif ( is_array( $detail ) ) {
 			$lists[] = array( '', $detail );
 		}
-		foreach ( $lists as list( $heading, $lines ) ) {
-			if ( ! $lines ) {
-				continue;
-			}
-			if ( '' !== $heading ) {
-				printf( '<p><strong>%s</strong></p>', esc_html( $heading ) );
-			}
-			echo '<ul class="ul-disc">';
-			foreach ( $lines as $line ) {
-				list( $text, $url ) = is_array( $line ) ? $line : array( $line, '' );
-				echo '<li>' . ( $url ? '<a href="' . esc_url( $url ) . '">' . esc_html( $text ) . '</a>' : esc_html( $text ) ) . '</li>';
-			}
-			echo '</ul>';
-		}
+		slim_snippets_print_lists( $lists );
 		if ( is_string( $detail ) && '' !== $detail ) {
 			printf( '<pre style="white-space:pre-wrap">%s</pre>', esc_html( $detail ) );
 		}
 		echo '</div>';
+	}
+}
+
+/**
+ * Print bulleted lists, each under a heading unless it is ''. Empty lists
+ * are left out.
+ *
+ * @param array[] $lists Each array( heading, lines ). A line is text, or
+ *                       array( text, URL, text after the link ); '' as the
+ *                       URL is no link.
+ */
+function slim_snippets_print_lists( $lists ) {
+	foreach ( $lists as list( $heading, $lines ) ) {
+		if ( ! $lines ) {
+			continue;
+		}
+		if ( '' !== $heading ) {
+			printf( '<p><strong>%s</strong></p>', esc_html( $heading ) );
+		}
+		echo '<ul class="ul-disc">';
+		foreach ( $lines as $line ) {
+			list( $text, $url, $after ) = array_pad( (array) $line, 3, '' );
+			echo '<li>' . ( $url ? '<a href="' . esc_url( $url ) . '">' . esc_html( $text ) . '</a>' : esc_html( $text ) ) . esc_html( $after ) . '</li>';
+		}
+		echo '</ul>';
 	}
 }
 
@@ -1554,9 +1566,6 @@ function slim_snippets_cs_embeds( $plan = array() ) {
 					$about = array( sprintf( __( '%1$s in %2$s', 'slim-snippets' ), $type, $name ) );
 				}
 			}
-			if ( ! $shown ) {
-				$about[] = __( 'not shown on the site', 'slim-snippets' );
-			}
 			// "Opening hours (Text widget in Footer)", or without a title "Text widget in Footer".
 			$title   = isset( $widget['title'] ) ? trim( wp_strip_all_tags( (string) $widget['title'] ) ) : '';
 			$head    = '' === $title ? array_shift( $about ) : $title;
@@ -1578,6 +1587,21 @@ function slim_snippets_cs_embeds( $plan = array() ) {
 	}
 	usort( $found, fn( $a, $b ) => $a[3] === $b[3] ? strnatcasecmp( $a[0], $b[0] ) : ( $a[3] ? -1 : 1 ) );
 	return $found;
+}
+
+/**
+ * The results of slim_snippets_cs_embeds() as list lines for
+ * slim_snippets_print_lists(): the name linked, then what it uses.
+ *
+ * @param array[] $embeds Results of slim_snippets_cs_embeds().
+ * @return array[] array( lines on the site now, lines not on the site now ).
+ */
+function slim_snippets_cs_embed_lines( $embeds ) {
+	$lines = array( array(), array() );
+	foreach ( $embeds as list( $label, $link, $uses, $live ) ) {
+		$lines[ $live ? 0 : 1 ][] = array( $label, $link, $uses ? ': ' . $uses : '' );
+	}
+	return $lines;
 }
 
 /**
@@ -1678,19 +1702,18 @@ function slim_snippets_cs_section() {
 		<div class="notice notice-warning inline">
 			<?php if ( $embeds ) : ?>
 				<p><strong><?php esc_html_e( 'Replace these before you migrate', 'slim-snippets' ); ?></strong></p>
-				<p><?php esc_html_e( 'They use a Code Snippets shortcode, block, Elementor widget or function. Once the Code Snippets plugin is deactivated, a shortcode will show as plain text, a block or widget will show nothing, and a call to one of its functions will fail.', 'slim-snippets' ); ?></p>
-				<ul class="ul-disc">
-					<?php foreach ( $embeds as list( $label, $link, $uses ) ) : ?>
-						<li>
-							<?php
-							echo $link ? '<a href="' . esc_url( $link ) . '">' . esc_html( $label ) . '</a>' : esc_html( $label );
-							if ( $uses ) {
-								echo ': ' . esc_html( $uses );
-							}
-							?>
-						</li>
-					<?php endforeach; ?>
-				</ul>
+				<p><?php esc_html_e( 'They use a Code Snippets shortcode, block, Elementor widget or function. Once the Code Snippets plugin is deactivated, a shortcode will show as plain text, a block or widget will show nothing, and a call to one of its functions will fail. Those not on the site now break only once they are published, activated or placed in a widget area the theme shows.', 'slim-snippets' ); ?></p>
+				<?php
+				list( $live, $later ) = slim_snippets_cs_embed_lines( $embeds );
+				slim_snippets_print_lists(
+					array(
+						/* translators: %d: number of items */
+						array( sprintf( __( 'On the site now (%d)', 'slim-snippets' ), count( $live ) ), $live ),
+						/* translators: %d: number of items */
+						array( sprintf( __( 'Not on the site now (%d)', 'slim-snippets' ), count( $later ) ), $later ),
+					)
+				);
+				?>
 				<p><?php echo esc_html( __( 'Searched: the content and custom fields of posts, pages and other post types (page builders such as Elementor included), widgets, and snippet code.', 'slim-snippets' ) . ' ' . $elsewhere ); ?></p>
 			<?php else : ?>
 				<p><?php echo esc_html( __( 'No Code Snippets shortcodes, blocks, Elementor widgets or functions were found in the content and custom fields of posts, pages and other post types (page builders such as Elementor included), in widgets or in snippet code.', 'slim-snippets' ) . ' ' . $elsewhere ); ?></p>
@@ -1882,9 +1905,7 @@ add_action(
 		if ( ! is_plugin_active_for_network( $file ) ) {
 			deactivate_plugins( $file );
 			// The copies are Slim Snippets snippets now, so only posts are searched, not the plan.
-			foreach ( slim_snippets_cs_embeds() as list( $label, $link, $uses ) ) {
-				$embeds[] = array( $label . ': ' . $uses, $link );
-			}
+			$embeds = slim_snippets_cs_embeds();
 		}
 		foreach ( array_keys( $errors, '', true ) as $id ) {
 			delete_post_meta( $id, '_slim_snippets_error' );
@@ -1919,12 +1940,16 @@ add_action(
 		if ( ! is_plugin_active( $file ) ) {
 			$items[] = __( 'The Code Snippets plugin is deactivated', 'slim-snippets' );
 		}
-		$groups = array(
+		$groups               = array(
 			__( 'Not migrated:', 'slim-snippets' ) => array_values( array_filter( $notes ) ),
 			__( 'Left inactive because of an error:', 'slim-snippets' ) => $failed,
 			__( 'Copied inactive because they used a Code Snippets condition. Add that check to the code before you activate them:', 'slim-snippets' ) => $conds,
-			__( 'Replace these: they still use Code Snippets, which is now deactivated:', 'slim-snippets' ) => $embeds,
 		);
+		list( $live, $later ) = slim_snippets_cs_embed_lines( $embeds );
+		/* translators: %d: number of items */
+		$groups[ sprintf( __( 'Replace these, on the site now (%d): they still use Code Snippets, which is now deactivated:', 'slim-snippets' ), count( $live ) ) ] = $live;
+		/* translators: %d: number of items */
+		$groups[ sprintf( __( 'Replace these too, not on the site now (%d). They break once published, activated or placed in a widget area the theme shows:', 'slim-snippets' ), count( $later ) ) ] = $later;
 		slim_snippets_notice(
 			array_filter( $groups ) ? 'warning' : 'success',
 			/* translators: %d: number of snippets */

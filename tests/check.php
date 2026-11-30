@@ -518,9 +518,8 @@ $embeds  = array(
 	$make( "echo do_shortcode( '[code_snippet id=5]' );" ),
 );
 $plain   = $embed_page( '[gallery] code_snippet', array( '_elementor_data' => '[{"widgetType":"text-editor"}]' ) );
-// Widgets are named by title, type and widget area, and say when they are
-// not shown on the site (no area, Inactive widgets, or an area the theme
-// does not register).
+// Widgets are named by title, type and widget area. One is on the site only
+// in an area the theme registers (not in no area or Inactive widgets).
 register_sidebar( array( 'id' => 'slim-check-area', 'name' => 'Slim Check Area' ) );
 $widgets = array(
 	'widget_block'     => fn() => array( 2 => array( 'content' => '<!-- wp:code-snippets/content {"snippet_id":3} /-->' ) ),
@@ -557,8 +556,8 @@ $link_by_label = array_column( $found, 1, 0 );
 $uses_want     = array( '1 shortcode, 2 blocks', '1 block', '1 Elementor widget in custom field _elementor_data', '1 shortcode in custom field _fl_builder_data', '1 shortcode' );
 $uses_got      = array_map( fn( $id ) => isset( $uses_by_link[ get_edit_post_link( $id, 'raw' ) ] ) ? $uses_by_link[ get_edit_post_link( $id, 'raw' ) ] : null, $embeds );
 $check(
-	$uses_want === $uses_got && '1 block' === $uses_by_label['Block widget (not shown on the site)']
-	&& '1 shortcode' === $uses_by_label['slim check hours (Text widget in Inactive widgets, not shown on the site)']
+	$uses_want === $uses_got && '1 block' === $uses_by_label['Block widget']
+	&& '1 shortcode' === $uses_by_label['slim check hours (Text widget in Inactive widgets)']
 	&& '1 shortcode' === $uses_by_label['slim check shown (Text widget in Slim Check Area)']
 	&& '1 function call' === $uses_by_label['cs caller (Code Snippets snippet)'],
 	'what each one uses is counted, custom fields named: ' . wp_json_encode( array( $uses_got, $uses_by_label ) )
@@ -581,8 +580,18 @@ foreach ( array_slice( $found, 1 ) as $i => $item ) {
 $check(
 	$in_order && true === $live_by_label['slim check shown (Text widget in Slim Check Area)'] && true === $live_by_label['cs caller (Code Snippets snippet)']
 	&& false === $live_by_label['slim check embed (Page, Draft)'] && false === $live_by_label['cs off caller (Code Snippets snippet, Inactive)']
-	&& false === $live_by_label['slim check hours (Text widget in Inactive widgets, not shown on the site)'],
+	&& false === $live_by_label['slim check hours (Text widget in Inactive widgets)'],
 	'live on the site first, then the rest, each by label: ' . wp_json_encode( array_map( fn( $item ) => ( $item[3] ? 'live ' : 'not live ' ) . $item[0], $found ) )
+);
+// They are split into lines on the site now and not, the name linked and
+// what it uses after the link.
+list( $live_lines, $later_lines ) = slim_snippets_cs_embed_lines( array( array( 'On', 'http://example.com/', '1 block', true ), array( 'Off', '', '1 shortcode', false ) ) );
+ob_start();
+slim_snippets_print_lists( array( array( 'Now (1)', $live_lines ), array( 'Later (1)', $later_lines ), array( 'Never (0)', array() ) ) );
+$split_html = ob_get_clean();
+$check(
+	'<p><strong>Now (1)</strong></p><ul class="ul-disc"><li><a href="http://example.com/">On</a>: 1 block</li></ul><p><strong>Later (1)</strong></p><ul class="ul-disc"><li>Off: 1 shortcode</li></ul>' === $split_html,
+	'on the site now and not, split under headings: ' . $split_html
 );
 
 // While Code Snippets is active, it runs its copies of the snippets first, so
