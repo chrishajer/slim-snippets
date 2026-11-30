@@ -493,23 +493,39 @@ $check(
 	'not-migrated snippets flagged for review; conditional ones copied inactive with a note: ' . wp_json_encode( array( array_column( $review_plan, 'review' ), array_column( $review_plan, 'result' ), $cond_counts, $cond_notes ) )
 );
 
-// Pages that show Code Snippets snippets through a shortcode, block or
-// Elementor widget are listed on the migration page; others are not.
+// What uses a Code Snippets shortcode, block, Elementor widget or function is
+// listed on the migration page: post content, any custom field (page
+// builders), widgets, Slim Snippets code and Code Snippets code. Nothing else is.
 $embed_page = function ( $content, $meta = array() ) use ( &$slim_made ) {
 	$id          = wp_insert_post( wp_slash( array( 'post_type' => 'page', 'post_status' => 'draft', 'post_title' => 'slim check embed', 'post_content' => $content, 'meta_input' => $meta ) ) );
 	$slim_made[] = $id;
 	return $id;
 };
-$embeds = array(
+$embeds  = array(
 	$embed_page( 'a [code_snippet id=3] b' ),
 	$embed_page( '<!-- wp:code-snippets/source {"snippet_id":3} /-->' ),
 	$embed_page( '', array( '_elementor_data' => '[{"widgetType":"code-snippets-content"}]' ) ),
+	$embed_page( '', array( '_fl_builder_data' => 'x [code_snippet_source id=4] y' ) ),
+	$make( "echo do_shortcode( '[code_snippet id=5]' );" ),
 );
-$plain = $embed_page( '[gallery] code_snippet', array( '_elementor_data' => '[{"widgetType":"text-editor"}]' ) );
-$found = slim_snippets_cs_embeds();
+$plain   = $embed_page( '[gallery] code_snippet', array( '_elementor_data' => '[{"widgetType":"text-editor"}]' ) );
+$widgets = fn() => array( 2 => array( 'content' => '<!-- wp:code-snippets/content {"snippet_id":3} /-->' ) );
+add_filter( 'pre_option_widget_block', $widgets );
+$found = slim_snippets_cs_embeds(
+	array(
+		array( 'status' => 'active', 'snippet' => array( 'name' => 'cs caller', 'code' => '$s = Code_Snippets\get_snippet( 3 );' ) ),
+		array( 'status' => 'trash', 'snippet' => array( 'name' => 'cs gone caller', 'code' => 'code_snippets();' ) ),
+		array( 'status' => 'active', 'snippet' => array( 'name' => 'cs plain', 'code' => '// code snippets' ) ),
+	)
+);
+remove_filter( 'pre_option_widget_block', $widgets );
+$links  = array_column( $found, 1 );
+$labels = array_column( $found, 0 );
 $check(
-	! array_diff( $embeds, $found ) && ! in_array( $plain, $found, true ) && 'slim check embed (Page)' === slim_snippets_post_label( $plain ),
-	'pages with Code Snippets shortcodes, blocks or widgets are listed: ' . wp_json_encode( array_values( array_intersect( array_merge( $embeds, array( $plain ) ), $found ) ) )
+	! array_diff( array_map( fn( $id ) => get_edit_post_link( $id, 'raw' ), $embeds ), $links ) && ! in_array( get_edit_post_link( $plain, 'raw' ), $links, true )
+	&& in_array( 'slim check embed (Page)', $labels, true ) && in_array( 'Widgets', $labels, true )
+	&& in_array( 'cs caller (Code Snippets snippet)', $labels, true ) && ! preg_grep( '/^cs (gone caller|plain)/', $labels ),
+	'uses of Code Snippets shortcodes, blocks, widgets and functions are listed: ' . wp_json_encode( array_values( array_diff( $labels, array( 'slim check embed (Page)' ) ) ) )
 );
 
 // 26. Active CSS and JavaScript snippets are copied inactive from the free
