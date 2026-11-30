@@ -64,7 +64,7 @@ It creates temporary snippets, checks activation, the run order, the runner's er
 
 ## Credits
 
-Slim Snippets is an independent plugin, but it owes several ideas to [Code Snippets](https://github.com/codesnippetspro/code-snippets) by Shea Bunge and Code Snippets Pro (GPL-2.0-or-later). No code was copied. See the Credits section in [`readme.txt`](readme.txt) for what Slim Snippets borrows from it.
+Slim Snippets is an independent plugin, but it owes several ideas to [Code Snippets](https://github.com/codesnippetspro/code-snippets) by Shea Bunge (GPL-2.0-or-later). No code was copied. See the Credits section in [`readme.txt`](readme.txt) for what Slim Snippets borrows from it.
 
 ## License
 

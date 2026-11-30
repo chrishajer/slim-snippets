@@ -14,7 +14,7 @@
  * Update URI:        https://github.com/chrishajer/slim-snippets
  *
  * Several ideas, the scope names and the import/export format come from
- * Code Snippets by Shea Bunge / Code Snippets Pro (GPL-2.0-or-later),
+ * Code Snippets by Shea Bunge (GPL-2.0-or-later),
  * https://github.com/codesnippetspro/code-snippets. See "Credits" in readme.txt.
  *
  * @package Slim_Snippets

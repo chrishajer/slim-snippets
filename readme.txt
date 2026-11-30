@@ -91,7 +91,7 @@ They stay in the database, so reinstalling the plugin brings them back. Deleting
 
 == Credits ==
 
-Slim Snippets is an independent plugin, but it owes several ideas to [Code Snippets](https://github.com/codesnippetspro/code-snippets) by Shea Bunge and Code Snippets Pro (GPL-2.0-or-later). No code was copied. Slim Snippets borrows these from Code Snippets:
+Slim Snippets is an independent plugin, but it owes several ideas to [Code Snippets](https://github.com/codesnippetspro/code-snippets) by Shea Bunge (GPL-2.0-or-later). No code was copied. Slim Snippets borrows these from Code Snippets:
 
 * the JSON export format, used so files work in both plugins;
 * the scope names (`global`, `admin`, `front-end`, `single-use`, `site-css`, `admin-css`, `site-head-js`, `site-footer-js`);

@@ -34,7 +34,7 @@ Every release, newest first. `readme.txt` lists only the current release.
 * Added a "view snippet" link for each Code Snippets snippet that is not migrated.
 * Updated the import and migration results to show each count on its own line.
 * Updated the migration page to explain how to switch back to Code Snippets.
-* Updated the migration of CSS and JavaScript snippets for Code Snippets Pro and the free plugin.
+* Updated the migration of CSS and JavaScript snippets.
 * Updated the import page to offer only Inactive while the Code Snippets plugin is active.
 * Fixed a fatal error when a snippet redeclared a function or class from a Code Snippets front-end snippet.
 
