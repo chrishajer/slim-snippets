@@ -1604,7 +1604,7 @@ function slim_snippets_cs_section() {
 		<div class="notice notice-warning inline">
 			<?php if ( $embeds ) : ?>
 				<p><strong><?php esc_html_e( 'Replace these before you migrate', 'slim-snippets' ); ?></strong></p>
-				<p><?php esc_html_e( 'They use a Code Snippets shortcode, block, Elementor widget or function. Once the Code Snippets plugin is deactivated, a shortcode shows as plain text, a block or widget shows nothing, and a call to one of its functions fails.', 'slim-snippets' ); ?></p>
+				<p><?php esc_html_e( 'They use a Code Snippets shortcode, block, Elementor widget or function. Once the Code Snippets plugin is deactivated, a shortcode will show as plain text, a block or widget will show nothing, and a call to one of its functions will fail.', 'slim-snippets' ); ?></p>
 				<ul class="ul-disc">
 					<?php foreach ( $embeds as list( $label, $link, $uses ) ) : ?>
 						<li>
