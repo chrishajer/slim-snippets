@@ -53,12 +53,16 @@ function slim_snippets_is_screen() {
 /**
  * Queue a notice for the current user's next snippets screen.
  *
- * @param string          $type    success, error, warning or info.
- * @param string          $message Message text.
- * @param string|string[] $detail  Optional detail after the items: a string is
- *                                 shown preformatted (a snippet's output), a
- *                                 list of lines as a bulleted list (import notes).
- * @param string[]        $items   Optional lines shown as a bulleted list after the message.
+ * @param string       $type    success, error, warning or info.
+ * @param string       $message Message text.
+ * @param string|array $detail  Optional detail after the items: a string is
+ *                              shown preformatted (a snippet's output), a
+ *                              list of lines as a bulleted list (import
+ *                              notes), and heading => lines as bulleted
+ *                              lists under headings (migration notes). A
+ *                              line is text, or array( text, URL ) for a
+ *                              link; '' as the URL is no link.
+ * @param string[]     $items   Optional lines shown as a bulleted list after the message.
  */
 function slim_snippets_notice( $type, $message, $detail = '', $items = array() ) {
 	$key       = 'slim_snippets_notices_' . get_current_user_id();
@@ -143,17 +147,30 @@ function slim_snippets_admin_notices() {
 	foreach ( $notices as $notice ) {
 		list( $type, $message, $detail, $items ) = array_pad( $notice, 4, array() );
 		printf( '<div class="notice notice-%s is-dismissible"><p>%s</p>', esc_attr( $type ), esc_html( $message ) );
-		// The items, then a list-type detail (import and migration notes), as
-		// bulleted lists. A string detail, such as a snippet's output, stays
-		// preformatted.
-		foreach ( array( $items, is_array( $detail ) ? $detail : array() ) as $list ) {
-			if ( $list ) {
-				echo '<ul class="ul-disc">';
-				foreach ( $list as $line ) {
-					printf( '<li>%s</li>', esc_html( $line ) );
-				}
-				echo '</ul>';
+		// The items, then a list-type detail (import notes) or headed lists
+		// (migration notes), as bulleted lists. A string detail, such as a
+		// snippet's output, stays preformatted.
+		$lists = array( array( '', $items ) );
+		if ( is_array( $detail ) && array_filter( array_keys( $detail ), 'is_string' ) ) {
+			foreach ( $detail as $heading => $lines ) {
+				$lists[] = array( $heading, $lines );
 			}
+		} elseif ( is_array( $detail ) ) {
+			$lists[] = array( '', $detail );
+		}
+		foreach ( $lists as list( $heading, $lines ) ) {
+			if ( ! $lines ) {
+				continue;
+			}
+			if ( '' !== $heading ) {
+				printf( '<p><strong>%s</strong></p>', esc_html( $heading ) );
+			}
+			echo '<ul class="ul-disc">';
+			foreach ( $lines as $line ) {
+				list( $text, $url ) = is_array( $line ) ? $line : array( $line, '' );
+				echo '<li>' . ( $url ? '<a href="' . esc_url( $url ) . '">' . esc_html( $text ) . '</a>' : esc_html( $text ) ) . '</li>';
+			}
+			echo '</ul>';
 		}
 		if ( is_string( $detail ) && '' !== $detail ) {
 			printf( '<pre style="white-space:pre-wrap">%s</pre>', esc_html( $detail ) );
@@ -1807,7 +1824,10 @@ add_action(
 		}
 
 		$counts = array_fill_keys( array( 'active', 'inactive', 'failed', 'trash', 'skipped', 'unselected' ), 0 );
-		$notes  = array();
+		$notes  = array(); // Not migrated.
+		$failed = array(); // Copied, but left inactive because of an error.
+		$conds  = array(); // Copied inactive because they used a condition.
+		$embeds = array(); // What still uses Code Snippets.
 		$queue  = array();
 		foreach ( $plan as $item ) {
 			// Trashed snippets are only counted; listing them would bury the notes that matter.
@@ -1837,8 +1857,7 @@ add_action(
 			} else {
 				++$counts['inactive'];
 				if ( $item['conditional'] ) {
-					/* translators: %s: snippet name */
-					$notes[] = sprintf( __( '"%s": inactive, because it used a Code Snippets condition', 'slim-snippets' ), get_the_title( $id ) );
+					$conds[] = array( '"' . get_the_title( $id ) . '"', (string) get_edit_post_link( $id, 'raw' ) );
 				}
 			}
 		}
@@ -1850,15 +1869,14 @@ add_action(
 			update_post_meta( $id, '_slim_snippets_error', $error );
 			++$counts['failed']; // Copied, but left inactive.
 			/* translators: 1: snippet name, 2: error message */
-			$notes[] = sprintf( __( '"%1$s" left inactive: %2$s', 'slim-snippets' ), get_the_title( $id ), $error );
+			$failed[] = array( sprintf( __( '"%1$s": %2$s', 'slim-snippets' ), get_the_title( $id ), $error ), (string) get_edit_post_link( $id, 'raw' ) );
 		}
 		$file = plugin_basename( CODE_SNIPPETS_FILE );
 		if ( ! is_plugin_active_for_network( $file ) ) {
 			deactivate_plugins( $file );
 			// The copies are Slim Snippets snippets now, so only posts are searched, not the plan.
-			foreach ( slim_snippets_cs_embeds() as list( $label, , $uses ) ) {
-				/* translators: 1: name of a post, widget or snippet, 2: what it uses, such as two blocks */
-				$notes[] = sprintf( __( '%1$s still uses Code Snippets (%2$s), which no longer works', 'slim-snippets' ), $label, $uses );
+			foreach ( slim_snippets_cs_embeds() as list( $label, $link, $uses ) ) {
+				$embeds[] = array( $label . ': ' . $uses, $link );
 			}
 		}
 		foreach ( array_keys( $errors, '', true ) as $id ) {
@@ -1894,11 +1912,17 @@ add_action(
 		if ( ! is_plugin_active( $file ) ) {
 			$items[] = __( 'The Code Snippets plugin is deactivated', 'slim-snippets' );
 		}
+		$groups = array(
+			__( 'Not migrated:', 'slim-snippets' ) => array_values( array_filter( $notes ) ),
+			__( 'Left inactive because of an error:', 'slim-snippets' ) => $failed,
+			__( 'Copied inactive because they used a Code Snippets condition. Add that check to the code before you activate them:', 'slim-snippets' ) => $conds,
+			__( 'Replace these: they still use Code Snippets, which is now deactivated:', 'slim-snippets' ) => $embeds,
+		);
 		slim_snippets_notice(
-			$notes ? 'warning' : 'success',
+			array_filter( $groups ) ? 'warning' : 'success',
 			/* translators: %d: number of snippets */
 			sprintf( _n( 'Migrated %d snippet from Code Snippets:', 'Migrated %d snippets from Code Snippets:', $total, 'slim-snippets' ), $total ),
-			array_values( array_filter( $notes ) ),
+			$groups,
 			$items
 		);
 		wp_safe_redirect( $back );

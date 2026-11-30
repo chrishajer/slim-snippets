@@ -457,6 +457,15 @@ $check(
 	&& false !== strpos( $notes_html, '<p>Imported 2 snippets:</p><ul class="ul-disc"><li>1 active</li></ul><ul class="ul-disc"><li>&quot;a&quot;: note &lt;i&gt;</li><li>&quot;b&quot;: other</li></ul></div>' ),
 	'notice items and notes render as bulleted lists: ' . trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( $notes_html ) ) )
 );
+slim_snippets_notice( 'warning', 'Migrated 1 snippet:', array( 'Not migrated:' => array( '"a": x' ), 'Empty:' => array(), 'Replace <these>:' => array( array( 'Page <p>', 'http://example.com/?a=1&b=2' ), array( 'Widget', '' ) ) ) );
+ob_start();
+slim_snippets_admin_notices();
+$groups_html = ob_get_clean();
+$check(
+	false !== strpos( $groups_html, '<p><strong>Not migrated:</strong></p><ul class="ul-disc"><li>&quot;a&quot;: x</li></ul><p><strong>Replace &lt;these&gt;:</strong></p><ul class="ul-disc"><li><a href="http://example.com/?a=1&#038;b=2">Page &lt;p&gt;</a></li><li>Widget</li></ul>' )
+	&& false === strpos( $groups_html, 'Empty:' ),
+	'notice notes in headed groups, with links: ' . trim( preg_replace( '/\s+/', ' ', $groups_html ) )
+);
 
 // 25. Code Snippets snippets that are not migrated because they are trashed
 // or because of their scope are flagged for review with their Code Snippets
