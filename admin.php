@@ -1945,7 +1945,7 @@ add_action(
 		$groups               = array(
 			__( 'Not migrated:', 'slim-snippets' ) => array_values( array_filter( $notes ) ),
 			__( 'Left inactive because of an error:', 'slim-snippets' ) => $failed,
-			__( 'Copied inactive because they used a Code Snippets condition. Add that check to the code before you activate them:', 'slim-snippets' ) => $conds,
+			__( 'Copied inactive because they used a Code Snippets condition. Add that check to the code before activation:', 'slim-snippets' ) => $conds,
 		);
 		list( $live, $later ) = slim_snippets_cs_embed_lines( $embeds );
 		/* translators: %d: number of items */
