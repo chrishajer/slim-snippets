@@ -988,7 +988,7 @@ function slim_snippets_import_snippet( $snippet, $from_code_snippets = false, $k
 	$desc = isset( $snippet['desc'] ) ? $snippet['desc'] : ( isset( $snippet['description'] ) ? $snippet['description'] : '' );
 	$desc = $from_code_snippets ? slim_snippets_html_to_text( $desc ) : $desc;
 	if ( slim_snippets_has_condition( $snippet ) ) {
-		$desc = trim( $desc . "\n\n" . __( 'This snippet ran only where a Code Snippets condition allowed. Add that check to the code before you activate it.', 'slim-snippets' ) );
+		$desc = trim( $desc . "\n\n" . __( 'This snippet ran only where a Code Snippets condition allowed. Add that check to the code before activation.', 'slim-snippets' ) );
 	}
 	$id = wp_insert_post(
 		wp_slash(
@@ -1681,7 +1681,7 @@ function slim_snippets_cs_section() {
 				echo ' ' . esc_html__( 'CSS and JavaScript snippets are copied inactive too, because the free Code Snippets plugin does not run them.', 'slim-snippets' );
 			}
 			if ( $conds ) {
-				echo ' ' . esc_html__( 'Snippets that use a Code Snippets condition are copied inactive too, because Slim Snippets has no conditions. A note in their description says to add that check to the code before activating them.', 'slim-snippets' );
+				echo ' ' . esc_html__( 'Snippets that use a Code Snippets condition are copied inactive too, because Slim Snippets has no conditions. A note in their description says to add that check to the code before activation.', 'slim-snippets' );
 			}
 			?>
 		</li>
@@ -1807,7 +1807,7 @@ function slim_snippets_cs_section() {
 								} elseif ( $item['existing'] ) {
 									esc_html_e( 'Active (activates the copy already in Slim Snippets)', 'slim-snippets' );
 								} elseif ( $item['conditional'] ) {
-									esc_html_e( 'Inactive (it used a Code Snippets condition: add that check to the code before you activate it)', 'slim-snippets' );
+									esc_html_e( 'Inactive (it used a Code Snippets condition: add that check to the code before activation)', 'slim-snippets' );
 								} elseif ( $item['free_asset'] ) {
 									esc_html_e( 'Inactive (CSS and JavaScript snippets do not run in the free Code Snippets plugin)', 'slim-snippets' );
 								} else {
