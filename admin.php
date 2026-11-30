@@ -1392,6 +1392,17 @@ function slim_snippets_cs_plan( $rows = null, $pro = null ) {
 }
 
 /**
+ * The edit screen of a snippet in Code Snippets, which must be active.
+ *
+ * @param int $id Snippet ID in Code Snippets.
+ * @return string URL.
+ */
+function slim_snippets_cs_edit_url( $id ) {
+	$edit = function_exists( 'Code_Snippets\code_snippets' ) ? \Code_Snippets\code_snippets()->get_menu_url( 'edit' ) : admin_url( 'admin.php?page=edit-snippet' );
+	return add_query_arg( 'id', (int) $id, $edit );
+}
+
+/**
  * Where something outside Code Snippets shows or calls a Code Snippets
  * snippet: its shortcodes, blocks, Elementor widgets or PHP functions. Once
  * Code Snippets is deactivated, a shortcode shows as plain text, a block or
@@ -1403,8 +1414,9 @@ function slim_snippets_cs_plan( $rows = null, $pro = null ) {
  * files are not searched.
  *
  * @param array[] $plan Rows of slim_snippets_cs_plan(), whose code is searched too.
- * @return array[] Each array( label, edit URL or '', what it uses, for
- *                 example "1 shortcode, 2 blocks" ).
+ * @return array[] Each array( label, edit URL or '' when there is no screen
+ *                 to link to, what it uses and where, for example
+ *                 "2 blocks; 1 shortcode in custom field _elementor_data" ).
  */
 function slim_snippets_cs_embeds( $plan = array() ) {
 	global $wpdb, $wp_registered_sidebars;
@@ -1461,16 +1473,42 @@ function slim_snippets_cs_embeds( $plan = array() ) {
 
 	$found = array();
 	foreach ( $ids as $id ) {
-		$title   = wp_strip_all_tags( get_the_title( $id ) );
-		$type    = get_post_type_object( get_post_type( $id ) );
+		$title = wp_strip_all_tags( get_the_title( $id ) );
+		$about = array();
+		if ( 'slim_snippet' === get_post_type( $id ) ) {
+			$about[] = __( 'Slim Snippets snippet', 'slim-snippets' );
+			if ( 'publish' !== get_post_status( $id ) ) {
+				$about[] = __( 'Inactive', 'slim-snippets' );
+			}
+		} else {
+			$type   = get_post_type_object( get_post_type( $id ) );
+			$status = 'publish' === get_post_status( $id ) ? null : get_post_status_object( get_post_status( $id ) );
+			if ( $type ) {
+				$about[] = $type->labels->singular_name; // For example "Page".
+			}
+			if ( $status ) {
+				$about[] = $status->label; // For example "Draft" or "Scheduled".
+			}
+		}
+		// The content shows in the editor; custom fields (page builder layouts) do not, so they are named.
+		$uses = array( $what( get_post_field( 'post_content', $id ) ) );
+		foreach ( get_post_meta( $id ) as $key => $values ) {
+			$in_field = $what( implode( ' ', $values ) );
+			if ( '' !== $in_field ) {
+				/* translators: 1: for example "1 shortcode", 2: custom field name, for example "_elementor_data" */
+				$uses[] = sprintf( __( '%1$s in custom field %2$s', 'slim-snippets' ), $in_field, $key );
+			}
+		}
 		$found[] = array(
-			( '' === $title ? __( '(no title)', 'slim-snippets' ) : $title ) . ( $type ? ' (' . $type->labels->singular_name . ')' : '' ),
-			(string) get_edit_post_link( $id, 'raw' ),
-			$what( get_post_field( 'post_content', $id ) . ' ' . maybe_serialize( get_post_meta( $id ) ) ),
+			( '' === $title ? __( '(no title)', 'slim-snippets' ) : $title ) . ( $about ? ' (' . implode( ', ', $about ) . ')' : '' ),
+			(string) get_edit_post_link( $id, 'raw' ), // '' for a post type without an edit screen.
+			implode( '; ', array_filter( $uses ) ),
 		);
 	}
+
 	// Each widget by its title, type and widget area, for example
 	// "Opening hours (Text widget in Footer)". Widget IDs are "<type>-<number>".
+	// A widget shows on the site only in an area the active theme registers.
 	$areas = (array) get_option( 'sidebars_widgets', array() );
 	$link  = current_theme_supports( 'widgets' ) ? admin_url( 'widgets.php' ) : '';
 	$types = array(
@@ -1484,23 +1522,35 @@ function slim_snippets_cs_embeds( $plan = array() ) {
 			if ( '' === $uses ) {
 				continue;
 			}
-			$label = $type;
+			$about = array( $type );
+			$shown = false;
 			foreach ( $areas as $area => $members ) {
 				if ( in_array( $base . '-' . $number, (array) $members, true ) ) {
-					$name = 'wp_inactive_widgets' === $area ? __( 'Inactive widgets', 'slim-snippets' ) : ( isset( $wp_registered_sidebars[ $area ]['name'] ) ? $wp_registered_sidebars[ $area ]['name'] : $area );
+					$shown = 'wp_inactive_widgets' !== $area && isset( $wp_registered_sidebars[ $area ] );
+					$name  = 'wp_inactive_widgets' === $area ? __( 'Inactive widgets', 'slim-snippets' ) : ( isset( $wp_registered_sidebars[ $area ]['name'] ) ? $wp_registered_sidebars[ $area ]['name'] : $area );
 					/* translators: 1: for example "Text widget", 2: widget area, for example "Footer" */
-					$label = sprintf( __( '%1$s in %2$s', 'slim-snippets' ), $type, $name );
+					$about = array( sprintf( __( '%1$s in %2$s', 'slim-snippets' ), $type, $name ) );
 				}
 			}
+			if ( ! $shown ) {
+				$about[] = __( 'not shown on the site', 'slim-snippets' );
+			}
+			// "Opening hours (Text widget in Footer)", or without a title "Text widget in Footer".
 			$title   = isset( $widget['title'] ) ? trim( wp_strip_all_tags( (string) $widget['title'] ) ) : '';
-			$found[] = array( '' === $title ? $label : $title . ' (' . $label . ')', $link, $uses );
+			$head    = '' === $title ? array_shift( $about ) : $title;
+			$found[] = array( $head . ( $about ? ' (' . implode( ', ', $about ) . ')' : '' ), $link, $uses );
 		}
 	}
+
 	foreach ( $plan as $item ) {
 		$uses = 'trash' === $item['status'] ? '' : $what( $item['snippet']['code'] );
 		if ( '' !== $uses ) {
-			/* translators: %s: snippet name */
-			$found[] = array( sprintf( __( '%s (Code Snippets snippet)', 'slim-snippets' ), $item['snippet']['name'] ), '', $uses );
+			$about   = 'active' === $item['status'] ? __( 'Code Snippets snippet', 'slim-snippets' ) : __( 'Code Snippets snippet, Inactive', 'slim-snippets' );
+			$found[] = array(
+				$item['snippet']['name'] . ' (' . $about . ')',
+				empty( $item['id'] ) ? '' : slim_snippets_cs_edit_url( $item['id'] ),
+				$uses,
+			);
 		}
 	}
 	return $found;
@@ -1698,10 +1748,9 @@ function slim_snippets_cs_section() {
 									// Its code is out of reach once Code Snippets is deactivated: link to it so the
 									// site owner can see what it does and how to replace it.
 									if ( $item['review'] && $item['id'] ) {
-										$edit = function_exists( 'Code_Snippets\code_snippets' ) ? \Code_Snippets\code_snippets()->get_menu_url( 'edit' ) : admin_url( 'admin.php?page=edit-snippet' );
 										printf(
 											'. <a href="%s" target="_blank" rel="noopener noreferrer">%s<span class="screen-reader-text"> %s</span><span aria-hidden="true" class="dashicons dashicons-external" style="font-size:16px;width:16px;height:16px;vertical-align:text-bottom;text-decoration:none"></span></a>',
-											esc_url( add_query_arg( 'id', $item['id'], $edit ) ),
+											esc_url( slim_snippets_cs_edit_url( $item['id'] ) ),
 											esc_html__( 'view snippet', 'slim-snippets' ),
 											esc_html__( '(opens in a new tab)', 'slim-snippets' )
 										);

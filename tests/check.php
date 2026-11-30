@@ -509,11 +509,19 @@ $embeds  = array(
 	$make( "echo do_shortcode( '[code_snippet id=5]' );" ),
 );
 $plain   = $embed_page( '[gallery] code_snippet', array( '_elementor_data' => '[{"widgetType":"text-editor"}]' ) );
-// Widgets are named by title, type and widget area.
+// Widgets are named by title, type and widget area, and say when they are
+// not shown on the site (no area, Inactive widgets, or an area the theme
+// does not register).
+register_sidebar( array( 'id' => 'slim-check-area', 'name' => 'Slim Check Area' ) );
 $widgets = array(
 	'widget_block'     => fn() => array( 2 => array( 'content' => '<!-- wp:code-snippets/content {"snippet_id":3} /-->' ) ),
-	'widget_text'      => fn() => array( 3 => array( 'title' => 'slim check hours', 'text' => '[code_snippet id=6]' ), 4 => array( 'title' => 'slim check plain', 'text' => 'hi' ), '_multiwidget' => 1 ),
-	'sidebars_widgets' => fn() => array( 'wp_inactive_widgets' => array( 'text-3', 'text-4' ), 'array_version' => 3 ),
+	'widget_text'      => fn() => array(
+		3              => array( 'title' => 'slim check hours', 'text' => '[code_snippet id=6]' ),
+		4              => array( 'title' => 'slim check plain', 'text' => 'hi' ),
+		5              => array( 'title' => 'slim check shown', 'text' => '[code_snippet id=7]' ),
+		'_multiwidget' => 1,
+	),
+	'sidebars_widgets' => fn() => array( 'wp_inactive_widgets' => array( 'text-3', 'text-4' ), 'slim-check-area' => array( 'text-5' ), 'array_version' => 3 ),
 );
 foreach ( $widgets as $option => $value ) {
 	add_filter( 'pre_option_' . $option, $value );
@@ -521,6 +529,7 @@ foreach ( $widgets as $option => $value ) {
 $found = slim_snippets_cs_embeds(
 	array(
 		array( 'status' => 'active', 'snippet' => array( 'name' => 'cs caller', 'code' => '$s = Code_Snippets\get_snippet( 3 );' ) ),
+		array( 'status' => 'inactive', 'id' => 9, 'snippet' => array( 'name' => 'cs off caller', 'code' => 'code_snippets();' ) ),
 		array( 'status' => 'trash', 'snippet' => array( 'name' => 'cs gone caller', 'code' => 'code_snippets();' ) ),
 		array( 'status' => 'active', 'snippet' => array( 'name' => 'cs plain', 'code' => '// code snippets' ) ),
 	)
@@ -528,23 +537,29 @@ $found = slim_snippets_cs_embeds(
 foreach ( $widgets as $option => $value ) {
 	remove_filter( 'pre_option_' . $option, $value );
 }
+unregister_sidebar( 'slim-check-area' );
 $links  = array_column( $found, 1 );
 $labels = array_column( $found, 0 );
-// What each one uses is counted: by edit link for posts, by label for the rest.
+// What each one uses is counted, and custom fields are named: by edit link
+// for posts, by label for the rest.
 $uses_by_link  = array_column( $found, 2, 1 );
 $uses_by_label = array_column( $found, 2, 0 );
-$uses_want     = array( '1 shortcode, 2 blocks', '1 block', '1 Elementor widget', '1 shortcode', '1 shortcode' );
+$link_by_label = array_column( $found, 1, 0 );
+$uses_want     = array( '1 shortcode, 2 blocks', '1 block', '1 Elementor widget in custom field _elementor_data', '1 shortcode in custom field _fl_builder_data', '1 shortcode' );
 $uses_got      = array_map( fn( $id ) => isset( $uses_by_link[ get_edit_post_link( $id, 'raw' ) ] ) ? $uses_by_link[ get_edit_post_link( $id, 'raw' ) ] : null, $embeds );
 $check(
-	$uses_want === $uses_got && '1 block' === $uses_by_label['Block widget'] && '1 shortcode' === $uses_by_label['slim check hours (Text widget in Inactive widgets)']
+	$uses_want === $uses_got && '1 block' === $uses_by_label['Block widget (not shown on the site)']
+	&& '1 shortcode' === $uses_by_label['slim check hours (Text widget in Inactive widgets, not shown on the site)']
+	&& '1 shortcode' === $uses_by_label['slim check shown (Text widget in Slim Check Area)']
 	&& '1 function call' === $uses_by_label['cs caller (Code Snippets snippet)'],
-	'what each one uses is counted: ' . wp_json_encode( array( $uses_got, $uses_by_label ) )
+	'what each one uses is counted, custom fields named: ' . wp_json_encode( array( $uses_got, $uses_by_label ) )
 );
 $check(
 	! array_diff( array_map( fn( $id ) => get_edit_post_link( $id, 'raw' ), $embeds ), $links ) && ! in_array( get_edit_post_link( $plain, 'raw' ), $links, true )
-	&& in_array( 'slim check embed (Page)', $labels, true ) && in_array( 'Block widget', $labels, true ) && in_array( 'slim check hours (Text widget in Inactive widgets)', $labels, true ) && ! preg_grep( '/slim check plain/', $labels )
-	&& in_array( 'cs caller (Code Snippets snippet)', $labels, true ) && ! preg_grep( '/^cs (gone caller|plain)/', $labels ),
-	'uses of Code Snippets shortcodes, blocks, widgets and functions are listed: ' . wp_json_encode( array_values( array_diff( $labels, array( 'slim check embed (Page)' ) ) ) )
+	&& in_array( 'slim check embed (Page, Draft)', $labels, true ) && in_array( 'slim check (Slim Snippets snippet, Inactive)', $labels, true )
+	&& ! preg_grep( '/slim check plain/', $labels ) && ! preg_grep( '/^cs (gone caller|plain)/', $labels )
+	&& '' === $link_by_label['cs caller (Code Snippets snippet)'] && false !== strpos( $link_by_label['cs off caller (Code Snippets snippet, Inactive)'], 'id=9' ),
+	'uses of Code Snippets shortcodes, blocks, widgets and functions are listed: ' . wp_json_encode( array_values( array_diff( $labels, array( 'slim check embed (Page, Draft)' ) ) ) )
 );
 
 // 26. Active CSS and JavaScript snippets are copied inactive from the free
