@@ -1190,7 +1190,7 @@ function slim_snippets_import_page() {
 				#slim-snippets-files::file-selector-button{margin-right:10px;padding:0 10px;min-height:30px;font-size:13px;line-height:2.15384615;color:#2271b1;background:#f6f7f7;border:1px solid #2271b1;border-radius:3px;cursor:pointer}
 				#slim-snippets-files::file-selector-button:hover{color:#0a4b78;background:#f0f0f1;border-color:#0a4b78}
 			</style>
-			<p><input type="file" id="slim-snippets-files" name="slim_snippets_files[]" accept=".json,application/json" multiple required></p>
+			<p><label for="slim-snippets-files" class="screen-reader-text"><?php esc_html_e( 'JSON files to import', 'slim-snippets' ); ?></label><input type="file" id="slim-snippets-files" name="slim_snippets_files[]" accept=".json,application/json" multiple required></p>
 			<fieldset>
 				<legend><strong><?php esc_html_e( 'Status after import', 'slim-snippets' ); ?></strong></legend>
 				<?php
