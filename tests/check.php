@@ -562,6 +562,28 @@ $check(
 	'uses of Code Snippets shortcodes, blocks, widgets and functions are listed: ' . wp_json_encode( array_values( array_diff( $labels, array( 'slim check embed (Page, Draft)' ) ) ) )
 );
 
+// While Code Snippets is active, it runs its copies of the snippets first, so
+// a Slim copy that declares a function or class that already exists is
+// skipped at run time, with an error, instead of taking the site down; other
+// snippets still run. Only checked here while Code Snippets is active.
+$check(
+	'function wp_die()' === slim_snippets_existing( 'function wp_die() {}' ) && 'class WP_Post' === slim_snippets_existing( 'class WP_Post {}' )
+	&& '' === slim_snippets_existing( 'function slim_check_guard_new() {}' ),
+	'declarations that already exist are found'
+);
+if ( defined( 'CODE_SNIPPETS_FILE' ) ) {
+	$guard_ids = array( $make( 'function wp_die() {}' ), $make( "\$GLOBALS['slim_check_guard_ran'] = true;" ) );
+	$guard     = fn() => array( array( $guard_ids[0], 'global', 'function wp_die() {}' ), array( $guard_ids[1], 'global', "\$GLOBALS['slim_check_guard_ran'] = true;" ) );
+	add_filter( 'pre_option_slim_snippets_active', $guard );
+	slim_snippets_run();
+	remove_filter( 'pre_option_slim_snippets_active', $guard );
+	$check(
+		'Not run while the Code Snippets plugin is active: function wp_die() already exists' === get_post_meta( $guard_ids[0], '_slim_snippets_error', true )
+		&& ! empty( $GLOBALS['slim_check_guard_ran'] ) && ! get_post_meta( $guard_ids[1], '_slim_snippets_error', true ),
+		'Code Snippets active: a snippet that would redeclare is skipped, others run: ' . wp_json_encode( get_post_meta( $guard_ids[0], '_slim_snippets_error', true ) )
+	);
+}
+
 // 26. Active CSS and JavaScript snippets are copied inactive from the free
 // Code Snippets plugin, which never ran them, and active from Pro, which did.
 $asset_rows = array(
