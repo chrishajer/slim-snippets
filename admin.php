@@ -1951,7 +1951,7 @@ add_action(
 		/* translators: %d: number of items */
 		$groups[ sprintf( __( 'Replace these, on the site now (%d): they still use Code Snippets, which is now deactivated:', 'slim-snippets' ), count( $live ) ) ] = $live;
 		/* translators: %d: number of items */
-		$groups[ sprintf( __( 'Replace these too, not on the site now (%d). They will break once published, activated, or placed in a widget area the theme shows:', 'slim-snippets' ), count( $later ) ) ] = $later;
+		$groups[ sprintf( __( 'Replace these, not on the site now (%d). They will break once published, activated, or placed in a widget area the theme shows:', 'slim-snippets' ), count( $later ) ) ] = $later;
 		slim_snippets_notice(
 			array_filter( $groups ) ? 'warning' : 'success',
 			/* translators: %d: number of snippets */
