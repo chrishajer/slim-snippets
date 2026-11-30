@@ -4,7 +4,7 @@ Tags: snippets, code, php, css, javascript
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.3.1
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -104,7 +104,9 @@ Thank you to the Code Snippets authors.
 
 == Changelog ==
 
-= 1.3.1 | 2026-11-26 =
-* Updated the Created and Modified columns to use the site's date and time formats.
+= 1.4.0 | 2026-11-29 =
+* Added a list to the migration page of what uses Code Snippets shortcodes, blocks, widgets, or functions.
+* Updated the migration and import to copy snippets that use a Code Snippets condition inactive.
+* Fixed a fatal error when the Code Snippets plugin was reactivated after migrating.
 
 Older versions are listed in `changelog.txt`.

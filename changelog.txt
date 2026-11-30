@@ -2,6 +2,11 @@
 
 Every release, newest first. `readme.txt` lists only the current release.
 
+= 1.4.0 | 2026-11-29 =
+* Added a list to the migration page of what uses Code Snippets shortcodes, blocks, widgets, or functions.
+* Updated the migration and import to copy snippets that use a Code Snippets condition inactive.
+* Fixed a fatal error when the Code Snippets plugin was reactivated after migrating.
+
 = 1.3.1 | 2026-11-26 =
 * Updated the Created and Modified columns to use the site's date and time formats.
 
