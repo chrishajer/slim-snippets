@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Slim Snippets
  * Plugin URI:        https://github.com/chrishajer/slim-snippets
- * Description:       Run PHP, CSS and JavaScript snippets without editing functions.php. Migrate from the Code Snippets plugin or import its exports.
+ * Description:       Run PHP, CSS, and JavaScript snippets without editing functions.php. Migrate from the Code Snippets plugin or import its exports.
  * Version:           1.3.1
  * Requires at least: 6.0
  * Requires PHP:      7.4
@@ -229,6 +229,12 @@ function slim_snippets_run() {
 	$skip  = slim_snippets_editing_id();
 	$admin = is_admin();
 	$hooks = SLIM_SNIPPETS_OUTPUT_HOOKS;
+	// Code Snippets active again next to this plugin (say, after migrating) runs
+	// its copies of these snippets first: it loads first, at the same hook and
+	// priority. Running a copy that declares the same function or class again
+	// would be a fatal error that try/catch cannot stop, and would take the
+	// whole site down, so that copy is skipped. Only checked in that case.
+	$cs = defined( 'CODE_SNIPPETS_FILE' ) && function_exists( 'token_get_all' );
 
 	foreach ( (array) get_option( 'slim_snippets_active', array() ) as list( $id, $scope, $code ) ) {
 		if ( $id === $skip ) {
@@ -246,6 +252,14 @@ function slim_snippets_run() {
 		}
 
 		if ( ( 'admin' === $scope && ! $admin ) || ( 'front-end' === $scope && $admin ) ) {
+			continue;
+		}
+
+		$exists = $cs ? slim_snippets_existing( $code ) : '';
+		if ( $exists ) {
+			// Not translated: like the other run-time errors, this is written before
+			// translations load. The first error is kept until the next save.
+			add_post_meta( $id, '_slim_snippets_error', 'Not run while the Code Snippets plugin is active: ' . $exists . ' already exists', true );
 			continue;
 		}
 
@@ -432,12 +446,26 @@ function slim_snippets_redeclared( $code, $id = 0 ) {
 			$taken += slim_snippets_declarations( $other );
 		}
 	}
+	$exists = slim_snippets_existing( $code );
+	foreach ( slim_snippets_declarations( $code ) as $key => $label ) {
+		$exists = $exists ? $exists : ( isset( $taken[ $key ] ) ? $label : '' );
+	}
+	/* translators: %s: for example "function my_helper()" or "class My_Class" */
+	return $exists ? sprintf( __( 'Cannot redeclare %s: it already exists in another snippet, a plugin, or the theme', 'slim-snippets' ), $exists ) : '';
+}
+
+/**
+ * The first function or class the snippet declares that already exists in
+ * the code that is loaded now.
+ *
+ * @param string $code Snippet code that parses.
+ * @return string For example "function my_helper()", or '' when none exists.
+ */
+function slim_snippets_existing( $code ) {
 	foreach ( slim_snippets_declarations( $code ) as $key => $label ) {
 		list( $kind, $name ) = explode( ':', $key, 2 );
-		$exists              = 'function' === $kind ? function_exists( $name ) : ( class_exists( $name ) || interface_exists( $name ) || trait_exists( $name ) );
-		if ( $exists || isset( $taken[ $key ] ) ) {
-			/* translators: %s: for example "function my_helper()" or "class My_Class" */
-			return sprintf( __( 'Cannot redeclare %s: it already exists in another snippet, a plugin or the theme', 'slim-snippets' ), $label );
+		if ( 'function' === $kind ? function_exists( $name ) : ( class_exists( $name ) || interface_exists( $name ) || trait_exists( $name ) ) ) {
+			return $label;
 		}
 	}
 	return '';

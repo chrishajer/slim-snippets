@@ -53,12 +53,16 @@ function slim_snippets_is_screen() {
 /**
  * Queue a notice for the current user's next snippets screen.
  *
- * @param string          $type    success, error, warning or info.
- * @param string          $message Message text.
- * @param string|string[] $detail  Optional detail after the items: a string is
- *                                 shown preformatted (a snippet's output), a
- *                                 list of lines as a bulleted list (import notes).
- * @param string[]        $items   Optional lines shown as a bulleted list after the message.
+ * @param string       $type    success, error, warning or info.
+ * @param string       $message Message text.
+ * @param string|array $detail  Optional detail after the items: a string is
+ *                              shown preformatted (a snippet's output), a
+ *                              list of lines as a bulleted list (import
+ *                              notes), and heading => lines as bulleted
+ *                              lists under headings (migration notes). A
+ *                              line is text, or array( text, URL ) for a
+ *                              link; '' as the URL is no link.
+ * @param string[]     $items   Optional lines shown as a bulleted list after the message.
  */
 function slim_snippets_notice( $type, $message, $detail = '', $items = array() ) {
 	$key       = 'slim_snippets_notices_' . get_current_user_id();
@@ -142,23 +146,50 @@ function slim_snippets_admin_notices() {
 
 	foreach ( $notices as $notice ) {
 		list( $type, $message, $detail, $items ) = array_pad( $notice, 4, array() );
-		printf( '<div class="notice notice-%s is-dismissible"><p>%s</p>', esc_attr( $type ), esc_html( $message ) );
-		// The items, then a list-type detail (import and migration notes), as
-		// bulleted lists. A string detail, such as a snippet's output, stays
-		// preformatted.
-		foreach ( array( $items, is_array( $detail ) ? $detail : array() ) as $list ) {
-			if ( $list ) {
-				echo '<ul class="ul-disc">';
-				foreach ( $list as $line ) {
-					printf( '<li>%s</li>', esc_html( $line ) );
-				}
-				echo '</ul>';
+		// With headed lists below it (migration notes), the message is bold like the headings.
+		$headed = is_array( $detail ) && array_filter( array_keys( $detail ), 'is_string' );
+		printf( $headed ? '<div class="notice notice-%s is-dismissible"><p><strong>%s</strong></p>' : '<div class="notice notice-%s is-dismissible"><p>%s</p>', esc_attr( $type ), esc_html( $message ) );
+		// The items, then a list-type detail (import notes) or headed lists
+		// (migration notes), as bulleted lists. A string detail, such as a
+		// snippet's output, stays preformatted.
+		$lists = array( array( '', $items ) );
+		if ( $headed ) {
+			foreach ( $detail as $heading => $lines ) {
+				$lists[] = array( $heading, $lines );
 			}
+		} elseif ( is_array( $detail ) ) {
+			$lists[] = array( '', $detail );
 		}
+		slim_snippets_print_lists( $lists );
 		if ( is_string( $detail ) && '' !== $detail ) {
 			printf( '<pre style="white-space:pre-wrap">%s</pre>', esc_html( $detail ) );
 		}
 		echo '</div>';
+	}
+}
+
+/**
+ * Print bulleted lists, each under a heading unless it is ''. Empty lists
+ * are left out.
+ *
+ * @param array[] $lists Each array( heading, lines ). A line is text, or
+ *                       array( text, URL, text after the link ); '' as the
+ *                       URL is no link.
+ */
+function slim_snippets_print_lists( $lists ) {
+	foreach ( $lists as list( $heading, $lines ) ) {
+		if ( ! $lines ) {
+			continue;
+		}
+		if ( '' !== $heading ) {
+			printf( '<p><strong>%s</strong></p>', esc_html( $heading ) );
+		}
+		echo '<ul class="ul-disc">';
+		foreach ( $lines as $line ) {
+			list( $text, $url, $after ) = array_pad( (array) $line, 3, '' );
+			echo '<li>' . ( $url ? '<a href="' . esc_url( $url ) . '">' . esc_html( $text ) . '</a>' : esc_html( $text ) ) . esc_html( $after ) . '</li>';
+		}
+		echo '</ul>';
 	}
 }
 
@@ -922,6 +953,18 @@ function slim_snippets_html_to_text( $html ) {
 }
 
 /**
+ * Whether a Code Snippets snippet ran only where a Code Snippets condition
+ * allowed. Slim Snippets has no conditions, so such a snippet is copied
+ * inactive: active, it would run everywhere.
+ *
+ * @param array $snippet Code Snippets table row or export entry.
+ * @return bool
+ */
+function slim_snippets_has_condition( $snippet ) {
+	return ! empty( $snippet['condition_id'] ) || ! empty( $snippet['conditionId'] );
+}
+
+/**
  * Import one snippet from Slim Snippets or Code Snippets export data, as an
  * inactive snippet (or into the Trash). Activating is up to the caller.
  *
@@ -944,7 +987,10 @@ function slim_snippets_import_snippet( $snippet, $from_code_snippets = false, $k
 
 	$desc = isset( $snippet['desc'] ) ? $snippet['desc'] : ( isset( $snippet['description'] ) ? $snippet['description'] : '' );
 	$desc = $from_code_snippets ? slim_snippets_html_to_text( $desc ) : $desc;
-	$id   = wp_insert_post(
+	if ( slim_snippets_has_condition( $snippet ) ) {
+		$desc = trim( $desc . "\n\n" . __( 'This snippet ran only where a Code Snippets condition allowed. Add that condition to the snippet before activation.', 'slim-snippets' ) );
+	}
+	$id = wp_insert_post(
 		wp_slash(
 			array(
 				'post_type'    => 'slim_snippet',
@@ -1010,8 +1056,13 @@ function slim_snippets_import_files( $files, $status, $activate = true ) {
 				$notes[] = $note;
 				continue;
 			}
-			// An import never runs a run-once snippet.
-			$wanted = $activate && ( 'active' === $status || ( 'keep' === $status && ! empty( $snippet['active'] ) ) );
+			// An import never runs a run-once snippet, or a snippet without its condition.
+			$cond   = slim_snippets_has_condition( $snippet );
+			$wanted = $activate && ! $cond && ( 'active' === $status || ( 'keep' === $status && ! empty( $snippet['active'] ) ) );
+			if ( $cond ) {
+				/* translators: %s: snippet name */
+				$notes[] = sprintf( __( '"%s": inactive, because it used a Code Snippets condition', 'slim-snippets' ), get_the_title( $id ) );
+			}
 			if ( $wanted && 'single-use' !== slim_snippets_scope( $id ) ) {
 				$queue[] = $id;
 			} else {
@@ -1268,12 +1319,13 @@ add_action(
  *                 (why it is skipped, or ''), 'existing' (ID of the inactive
  *                 Slim Snippets copy to activate instead of copying again, or 0),
  *                 'id' (the snippet's ID in Code Snippets), 'review' (true
- *                 when the snippet is not migrated because it is trashed, its
- *                 scope is not supported or it uses a condition, so its code
- *                 would be lost from view once Code Snippets is deactivated)
- *                 and 'free_asset'
+ *                 when the snippet is not migrated because it is trashed or
+ *                 its scope is not supported, so its code would be lost from
+ *                 view once Code Snippets is deactivated), 'free_asset'
  *                 (true when it is an active CSS or JavaScript snippet that the
- *                 free Code Snippets plugin never ran, so it is copied inactive).
+ *                 free Code Snippets plugin never ran, so it is copied inactive)
+ *                 and 'conditional' (true when it uses a Code Snippets
+ *                 condition, so it is copied inactive).
  *
  * @param bool|null    $pro  Whether Code Snippets Pro is the plugin migrated from;
  *                           null reads CODE_SNIPPETS_PRO.
@@ -1314,7 +1366,8 @@ function slim_snippets_cs_plan( $rows = null, $pro = null ) {
 		$name     = sanitize_text_field( $row['name'] );
 		$status   = (int) $row['active'] < 0 ? 'trash' : ( (int) $row['active'] ? 'active' : 'inactive' );
 		$free_css = ! $pro && 'active' === $status && isset( SLIM_SNIPPETS_OUTPUT_HOOKS[ $row['scope'] ] );
-		$active   = $can_activate && 'active' === $status && 'single-use' !== $row['scope'] && ! $free_css;
+		$cond     = slim_snippets_has_condition( $row );
+		$active   = $can_activate && 'active' === $status && 'single-use' !== $row['scope'] && ! $free_css && ! $cond;
 		$key      = $key_of( $name, $row['code'] );
 		$dup      = isset( $have[ $key ] ) ? $have[ $key ] : null;
 		$note     = '';
@@ -1326,9 +1379,6 @@ function slim_snippets_cs_plan( $rows = null, $pro = null ) {
 		} elseif ( ! array_key_exists( $row['scope'], slim_snippets_scopes() ) ) {
 			/* translators: %s: Code Snippets scope name */
 			$note   = sprintf( __( 'scope "%s" is not supported', 'slim-snippets' ), $row['scope'] );
-			$review = true;
-		} elseif ( ! empty( $row['condition_id'] ) ) {
-			$note   = __( 'uses a Code Snippets condition, which is not supported', 'slim-snippets' );
 			$review = true;
 		} elseif ( is_int( $dup ) ) {
 			$twin = __( 'duplicate of another Code Snippets snippet with the same name and code', 'slim-snippets' );
@@ -1350,24 +1400,210 @@ function slim_snippets_cs_plan( $rows = null, $pro = null ) {
 			$have[ $key ] = count( $plan );
 		}
 		$plan[] = array(
-			'snippet'    => array(
-				'name'     => $name,
-				'desc'     => $row['description'],
-				'code'     => $row['code'],
-				'tags'     => $row['tags'],
-				'scope'    => $row['scope'],
-				'priority' => $row['priority'],
+			'snippet'     => array(
+				'name'         => $name,
+				'desc'         => $row['description'],
+				'code'         => $row['code'],
+				'tags'         => $row['tags'],
+				'scope'        => $row['scope'],
+				'priority'     => $row['priority'],
+				'condition_id' => $cond ? (int) $row['condition_id'] : 0,
 			),
-			'status'     => $status,
-			'result'     => $note ? 'skip' : ( $active ? 'active' : 'inactive' ),
-			'note'       => $note,
-			'existing'   => $existing,
-			'id'         => isset( $row['id'] ) ? (int) $row['id'] : 0,
-			'review'     => $review,
-			'free_asset' => $free_css && ! $note,
+			'status'      => $status,
+			'result'      => $note ? 'skip' : ( $active ? 'active' : 'inactive' ),
+			'note'        => $note,
+			'existing'    => $existing,
+			'id'          => isset( $row['id'] ) ? (int) $row['id'] : 0,
+			'review'      => $review,
+			'free_asset'  => $free_css && ! $note,
+			'conditional' => $cond && ! $note,
 		);
 	}
 	return $plan;
+}
+
+/**
+ * The edit screen of a snippet in Code Snippets, which must be active.
+ *
+ * @param int $id Snippet ID in Code Snippets.
+ * @return string URL.
+ */
+function slim_snippets_cs_edit_url( $id ) {
+	$edit = function_exists( 'Code_Snippets\code_snippets' ) ? \Code_Snippets\code_snippets()->get_menu_url( 'edit' ) : admin_url( 'admin.php?page=edit-snippet' );
+	return add_query_arg( 'id', (int) $id, $edit );
+}
+
+/**
+ * Where something outside Code Snippets shows or calls a Code Snippets
+ * snippet: its shortcodes, blocks, Elementor widgets or PHP functions. Once
+ * Code Snippets is deactivated, a shortcode shows as plain text, a block or
+ * widget shows nothing, and a call to one of its functions fails.
+ *
+ * Searched: the content and custom fields of every post type (page builders
+ * keep their layouts in custom fields), Slim Snippets snippets included;
+ * widgets; and the code of the given Code Snippets snippets. Theme and plugin
+ * files are not searched.
+ *
+ * @param array[] $plan Rows of slim_snippets_cs_plan(), whose code is searched too.
+ * @return array[] Each array( label, edit URL or '' when there is no screen
+ *                 to link to, what it uses and where, for example
+ *                 "2 blocks; 1 shortcode in custom field _elementor_data",
+ *                 whether it is live ). What is live on the site comes first:
+ *                 published posts, active snippets and widgets in an area the
+ *                 theme shows. Drafts, private and scheduled posts, inactive
+ *                 snippets and hidden widgets follow. Each part is by label.
+ */
+function slim_snippets_cs_embeds( $plan = array() ) {
+	global $wpdb, $wp_registered_sidebars;
+	$kinds   = array(
+		'[code_snippet'                => 'shortcode',
+		'<!-- wp:code-snippets/'       => 'block',
+		'"widgetType":"code-snippets-' => 'widget',
+		'code_snippets('               => 'function',
+		'Code_Snippets\\'              => 'function',
+	);
+	$needles = array_keys( $kinds );
+	// What a text uses, counted, for example "1 shortcode, 2 blocks"; '' for nothing.
+	$what    = function ( $text ) use ( $kinds ) {
+		$text   = strtolower( (string) $text );
+		$counts = array();
+		foreach ( $kinds as $needle => $kind ) {
+			$counts[ $kind ] = ( isset( $counts[ $kind ] ) ? $counts[ $kind ] : 0 ) + substr_count( $text, strtolower( $needle ) );
+		}
+		$words = array(
+			/* translators: %d: number of shortcodes */
+			'shortcode' => _n( '%d shortcode', '%d shortcodes', $counts['shortcode'], 'slim-snippets' ),
+			/* translators: %d: number of blocks */
+			'block'     => _n( '%d block', '%d blocks', $counts['block'], 'slim-snippets' ),
+			/* translators: %d: number of Elementor widgets */
+			'widget'    => _n( '%d Elementor widget', '%d Elementor widgets', $counts['widget'], 'slim-snippets' ),
+			/* translators: %d: number of calls to Code Snippets functions */
+			'function'  => _n( '%d function call', '%d function calls', $counts['function'], 'slim-snippets' ),
+		);
+		$parts = array();
+		foreach ( array_filter( $counts ) as $kind => $count ) {
+			$parts[] = sprintf( $words[ $kind ], $count );
+		}
+		return implode( ', ', $parts );
+	};
+	$likes   = array_map( fn( $needle ) => '%' . $wpdb->esc_like( $needle ) . '%', $needles );
+	$match   = fn( $column ) => '(' . implode( ' OR ', array_fill( 0, count( $likes ), "$column LIKE %s" ) ) . ')';
+	$content = $match( 'post_content' );
+	$meta    = $match( 'meta_value' );
+	// Revisions are not live content. Drafts are: they may be published later.
+	// ponytail: full scan of posts and postmeta; it runs only on the Import /
+	// Export page while Code Snippets is active, and once after migrating.
+	// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- The interpolated parts are table names and "column LIKE %s" placeholders.
+	$ids = $wpdb->get_col(
+		$wpdb->prepare(
+			"SELECT ID FROM {$wpdb->posts}
+			WHERE post_type NOT IN ( 'revision', 'snippet_revision' )
+			AND post_status NOT IN ( 'trash', 'auto-draft', 'inherit' )
+			AND ( $content OR ID IN ( SELECT post_id FROM {$wpdb->postmeta} WHERE $meta ) )
+			ORDER BY post_type, post_title",
+			array_merge( $likes, $likes )
+		)
+	);
+	// phpcs:enable
+
+	$found = array();
+	foreach ( $ids as $id ) {
+		$title = wp_strip_all_tags( get_the_title( $id ) );
+		$about = array();
+		if ( 'slim_snippet' === get_post_type( $id ) ) {
+			$about[] = __( 'Slim Snippets snippet', 'slim-snippets' );
+			if ( 'publish' !== get_post_status( $id ) ) {
+				$about[] = __( 'Inactive', 'slim-snippets' );
+			}
+		} else {
+			$type   = get_post_type_object( get_post_type( $id ) );
+			$status = 'publish' === get_post_status( $id ) ? null : get_post_status_object( get_post_status( $id ) );
+			if ( $type ) {
+				$about[] = $type->labels->singular_name; // For example "Page".
+			}
+			if ( $status ) {
+				$about[] = $status->label; // For example "Draft" or "Scheduled".
+			}
+		}
+		// The content shows in the editor; custom fields (page builder layouts) do not, so they are named.
+		$uses = array( $what( get_post_field( 'post_content', $id ) ) );
+		foreach ( get_post_meta( $id ) as $key => $values ) {
+			$in_field = $what( implode( ' ', $values ) );
+			if ( '' !== $in_field ) {
+				/* translators: 1: for example "1 shortcode", 2: custom field name, for example "_elementor_data" */
+				$uses[] = sprintf( __( '%1$s in custom field %2$s', 'slim-snippets' ), $in_field, $key );
+			}
+		}
+		$found[] = array(
+			( '' === $title ? __( '(no title)', 'slim-snippets' ) : $title ) . ( $about ? ' (' . implode( ', ', $about ) . ')' : '' ),
+			(string) get_edit_post_link( $id, 'raw' ), // '' for a post type without an edit screen.
+			implode( '; ', array_filter( $uses ) ),
+			'publish' === get_post_status( $id ),
+		);
+	}
+
+	// Each widget by its title, type and widget area, for example
+	// "Opening hours (Text widget in Footer)". Widget IDs are "<type>-<number>".
+	// A widget shows on the site only in an area the active theme registers.
+	$areas = (array) get_option( 'sidebars_widgets', array() );
+	$link  = current_theme_supports( 'widgets' ) ? admin_url( 'widgets.php' ) : '';
+	$types = array(
+		'block'       => __( 'Block widget', 'slim-snippets' ),
+		'text'        => __( 'Text widget', 'slim-snippets' ),
+		'custom_html' => __( 'Custom HTML widget', 'slim-snippets' ),
+	);
+	foreach ( $types as $base => $type ) {
+		foreach ( (array) get_option( 'widget_' . $base, array() ) as $number => $widget ) {
+			$uses = is_int( $number ) ? $what( maybe_serialize( $widget ) ) : '';
+			if ( '' === $uses ) {
+				continue;
+			}
+			$about = array( $type );
+			$shown = false;
+			foreach ( $areas as $area => $members ) {
+				if ( in_array( $base . '-' . $number, (array) $members, true ) ) {
+					$shown = 'wp_inactive_widgets' !== $area && isset( $wp_registered_sidebars[ $area ] );
+					$name  = 'wp_inactive_widgets' === $area ? __( 'Inactive widgets', 'slim-snippets' ) : ( isset( $wp_registered_sidebars[ $area ]['name'] ) ? $wp_registered_sidebars[ $area ]['name'] : $area );
+					/* translators: 1: for example "Text widget", 2: widget area, for example "Footer" */
+					$about = array( sprintf( __( '%1$s in %2$s', 'slim-snippets' ), $type, $name ) );
+				}
+			}
+			// "Opening hours (Text widget in Footer)", or without a title "Text widget in Footer".
+			$title   = isset( $widget['title'] ) ? trim( wp_strip_all_tags( (string) $widget['title'] ) ) : '';
+			$head    = '' === $title ? array_shift( $about ) : $title;
+			$found[] = array( $head . ( $about ? ' (' . implode( ', ', $about ) . ')' : '' ), $link, $uses, $shown );
+		}
+	}
+
+	foreach ( $plan as $item ) {
+		$uses = 'trash' === $item['status'] ? '' : $what( $item['snippet']['code'] );
+		if ( '' !== $uses ) {
+			$about   = 'active' === $item['status'] ? __( 'Code Snippets snippet', 'slim-snippets' ) : __( 'Code Snippets snippet, Inactive', 'slim-snippets' );
+			$found[] = array(
+				$item['snippet']['name'] . ' (' . $about . ')',
+				empty( $item['id'] ) ? '' : slim_snippets_cs_edit_url( $item['id'] ),
+				$uses,
+				'active' === $item['status'],
+			);
+		}
+	}
+	usort( $found, fn( $a, $b ) => $a[3] === $b[3] ? strnatcasecmp( $a[0], $b[0] ) : ( $a[3] ? -1 : 1 ) );
+	return $found;
+}
+
+/**
+ * The results of slim_snippets_cs_embeds() as list lines for
+ * slim_snippets_print_lists(): the name linked, then what it uses.
+ *
+ * @param array[] $embeds Results of slim_snippets_cs_embeds().
+ * @return array[] array( lines on the site now, lines not on the site now ).
+ */
+function slim_snippets_cs_embed_lines( $embeds ) {
+	$lines = array( array(), array() );
+	foreach ( $embeds as list( $label, $link, $uses, $live ) ) {
+		$lines[ $live ? 0 : 1 ][] = array( $label, $link, $uses ? ': ' . $uses : '' );
+	}
+	return $lines;
 }
 
 /**
@@ -1397,7 +1633,7 @@ function slim_snippets_cs_check( $ids ) {
 			$clash = array_intersect_key( $found, $taken );
 			if ( $clash ) {
 				/* translators: %s: for example "function my_helper()" or "class My_Class" */
-				$error = sprintf( __( 'Cannot redeclare %s: it already exists in another snippet, a plugin or the theme', 'slim-snippets' ), reset( $clash ) );
+				$error = sprintf( __( 'Cannot redeclare %s: it already exists in another snippet, a plugin, or the theme', 'slim-snippets' ), reset( $clash ) );
 			} else {
 				$taken += $found;
 			}
@@ -1425,6 +1661,7 @@ function slim_snippets_cs_section() {
 	$network = is_plugin_active_for_network( plugin_basename( CODE_SNIPPETS_FILE ) );
 	$review  = array_filter( array_column( $plan, 'review' ) );
 	$assets  = array_filter( array_column( $plan, 'free_asset' ) );
+	$conds   = array_filter( array_column( $plan, 'conditional' ) );
 	?>
 	<h2 id="migrate"><?php esc_html_e( 'Migrate from Code Snippets', 'slim-snippets' ); ?></h2>
 	<ul class="ul-disc">
@@ -1443,6 +1680,9 @@ function slim_snippets_cs_section() {
 			if ( $assets ) {
 				echo ' ' . esc_html__( 'CSS and JavaScript snippets are copied inactive too, because the free Code Snippets plugin does not run them.', 'slim-snippets' );
 			}
+			if ( $conds ) {
+				echo ' ' . esc_html__( 'Snippets that use a Code Snippets condition are copied inactive too, because Slim Snippets has no conditions. A note in their description says to add that condition to the snippet before activation.', 'slim-snippets' );
+			}
 			?>
 		</li>
 		<li><?php esc_html_e( 'The Code Snippets plugin and its snippets are not changed or deleted. To switch back, deactivate Slim Snippets first, then reactivate Code Snippets. With both plugins active, the same snippets run twice, and a snippet that declares a function or class causes a fatal error.', 'slim-snippets' ); ?></li>
@@ -1453,6 +1693,35 @@ function slim_snippets_cs_section() {
 			<li><strong><?php esc_html_e( 'The Code Snippets plugin is network-activated, so it is not deactivated here and every snippet is copied inactive.', 'slim-snippets' ); ?></strong></li>
 		<?php endif; ?>
 	</ul>
+	<?php
+	// Network-activated, Code Snippets keeps running, so its shortcodes keep working.
+	if ( ! $network ) :
+		$embeds = slim_snippets_cs_embeds( $plan );
+		/* translators: %s: example PHP code */
+		$elsewhere = sprintf( __( 'Theme files, plugin files, and theme and plugin settings are not searched, so check them too for code such as %s.', 'slim-snippets' ), 'do_shortcode( \'[code_snippet id=…]\' ), code_snippets() or Code_Snippets\\get_snippet()' );
+		// A warning even when nothing is found: theme and plugin files still need checking.
+		?>
+		<div class="notice notice-warning inline">
+			<?php if ( $embeds ) : ?>
+				<p><strong><?php esc_html_e( 'Replace these before you migrate', 'slim-snippets' ); ?></strong></p>
+				<p><?php esc_html_e( 'They use a Code Snippets shortcode, block, Elementor widget, or function. Once the Code Snippets plugin is deactivated, a shortcode will show as plain text, a block or widget will show nothing, and a call to one of its functions will fail. Those not on the site now will break only once they are published, activated, or placed in a widget area the theme shows.', 'slim-snippets' ); ?></p>
+				<?php
+				list( $live, $later ) = slim_snippets_cs_embed_lines( $embeds );
+				slim_snippets_print_lists(
+					array(
+						/* translators: %d: number of items */
+						array( sprintf( __( 'On the site now (%d)', 'slim-snippets' ), count( $live ) ), $live ),
+						/* translators: %d: number of items */
+						array( sprintf( __( 'Not on the site now (%d)', 'slim-snippets' ), count( $later ) ), $later ),
+					)
+				);
+				?>
+				<p><?php echo esc_html( __( 'Searched: the content and custom fields of posts, pages, and other post types (page builders such as Elementor included), widgets, and snippet code.', 'slim-snippets' ) . ' ' . $elsewhere ); ?></p>
+			<?php else : ?>
+				<p><?php echo esc_html( __( 'No Code Snippets shortcodes, blocks, Elementor widgets, or functions were found in the content and custom fields of posts, pages, and other post types (page builders such as Elementor included), in widgets, or in snippet code.', 'slim-snippets' ) . ' ' . $elsewhere ); ?></p>
+			<?php endif; ?>
+		</div>
+	<?php endif; ?>
 	<?php if ( ! $plan ) : ?>
 		<p><?php esc_html_e( 'Code Snippets has no snippets on this site.', 'slim-snippets' ); ?></p>
 		<?php
@@ -1528,16 +1797,17 @@ function slim_snippets_cs_section() {
 									// Its code is out of reach once Code Snippets is deactivated: link to it so the
 									// site owner can see what it does and how to replace it.
 									if ( $item['review'] && $item['id'] ) {
-										$edit = function_exists( 'Code_Snippets\code_snippets' ) ? \Code_Snippets\code_snippets()->get_menu_url( 'edit' ) : admin_url( 'admin.php?page=edit-snippet' );
 										printf(
 											'. <a href="%s" target="_blank" rel="noopener noreferrer">%s<span class="screen-reader-text"> %s</span><span aria-hidden="true" class="dashicons dashicons-external" style="font-size:16px;width:16px;height:16px;vertical-align:text-bottom;text-decoration:none"></span></a>',
-											esc_url( add_query_arg( 'id', $item['id'], $edit ) ),
+											esc_url( slim_snippets_cs_edit_url( $item['id'] ) ),
 											esc_html__( 'view snippet', 'slim-snippets' ),
 											esc_html__( '(opens in a new tab)', 'slim-snippets' )
 										);
 									}
 								} elseif ( $item['existing'] ) {
 									esc_html_e( 'Active (activates the copy already in Slim Snippets)', 'slim-snippets' );
+								} elseif ( $item['conditional'] ) {
+									esc_html_e( 'Inactive (it used a Code Snippets condition: add that condition to the snippet before activation)', 'slim-snippets' );
 								} elseif ( $item['free_asset'] ) {
 									esc_html_e( 'Inactive (CSS and JavaScript snippets do not run in the free Code Snippets plugin)', 'slim-snippets' );
 								} else {
@@ -1586,7 +1856,10 @@ add_action(
 		}
 
 		$counts = array_fill_keys( array( 'active', 'inactive', 'failed', 'trash', 'skipped', 'unselected' ), 0 );
-		$notes  = array();
+		$notes  = array(); // Not migrated.
+		$failed = array(); // Copied, but left inactive because of an error.
+		$conds  = array(); // Copied inactive because they used a condition.
+		$embeds = array(); // What still uses Code Snippets.
 		$queue  = array();
 		foreach ( $plan as $item ) {
 			// Trashed snippets are only counted; listing them would bury the notes that matter.
@@ -1615,6 +1888,9 @@ add_action(
 				$queue[] = $id;
 			} else {
 				++$counts['inactive'];
+				if ( $item['conditional'] ) {
+					$conds[] = array( '"' . get_the_title( $id ) . '"', (string) get_edit_post_link( $id, 'raw' ) );
+				}
 			}
 		}
 
@@ -1625,11 +1901,13 @@ add_action(
 			update_post_meta( $id, '_slim_snippets_error', $error );
 			++$counts['failed']; // Copied, but left inactive.
 			/* translators: 1: snippet name, 2: error message */
-			$notes[] = sprintf( __( '"%1$s" left inactive: %2$s', 'slim-snippets' ), get_the_title( $id ), $error );
+			$failed[] = array( sprintf( __( '"%1$s": %2$s', 'slim-snippets' ), get_the_title( $id ), $error ), (string) get_edit_post_link( $id, 'raw' ) );
 		}
 		$file = plugin_basename( CODE_SNIPPETS_FILE );
 		if ( ! is_plugin_active_for_network( $file ) ) {
 			deactivate_plugins( $file );
+			// The copies are Slim Snippets snippets now, so only posts are searched, not the plan.
+			$embeds = slim_snippets_cs_embeds();
 		}
 		foreach ( array_keys( $errors, '', true ) as $id ) {
 			delete_post_meta( $id, '_slim_snippets_error' );
@@ -1664,11 +1942,21 @@ add_action(
 		if ( ! is_plugin_active( $file ) ) {
 			$items[] = __( 'The Code Snippets plugin is deactivated', 'slim-snippets' );
 		}
+		$groups               = array(
+			__( 'Not migrated:', 'slim-snippets' ) => array_values( array_filter( $notes ) ),
+			__( 'Left inactive because of an error:', 'slim-snippets' ) => $failed,
+			__( 'Copied inactive because they used a Code Snippets condition. Add that condition to the snippet before activation:', 'slim-snippets' ) => $conds,
+		);
+		list( $live, $later ) = slim_snippets_cs_embed_lines( $embeds );
+		/* translators: %d: number of items */
+		$groups[ sprintf( __( 'Replace these, on the site now (%d): they still use Code Snippets, which is now deactivated:', 'slim-snippets' ), count( $live ) ) ] = $live;
+		/* translators: %d: number of items */
+		$groups[ sprintf( __( 'Replace these, not on the site now (%d): they still use Code Snippets and will break once published, activated, or placed in a widget area the theme shows:', 'slim-snippets' ), count( $later ) ) ] = $later;
 		slim_snippets_notice(
-			$notes ? 'warning' : 'success',
+			array_filter( $groups ) ? 'warning' : 'success',
 			/* translators: %d: number of snippets */
 			sprintf( _n( 'Migrated %d snippet from Code Snippets:', 'Migrated %d snippets from Code Snippets:', $total, 'slim-snippets' ), $total ),
-			array_values( array_filter( $notes ) ),
+			$groups,
 			$items
 		);
 		wp_safe_redirect( $back );

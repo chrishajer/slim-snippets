@@ -457,11 +457,22 @@ $check(
 	&& false !== strpos( $notes_html, '<p>Imported 2 snippets:</p><ul class="ul-disc"><li>1 active</li></ul><ul class="ul-disc"><li>&quot;a&quot;: note &lt;i&gt;</li><li>&quot;b&quot;: other</li></ul></div>' ),
 	'notice items and notes render as bulleted lists: ' . trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( $notes_html ) ) )
 );
+slim_snippets_notice( 'warning', 'Migrated 1 snippet:', array( 'Not migrated:' => array( '"a": x' ), 'Empty:' => array(), 'Replace <these>:' => array( array( 'Page <p>', 'http://example.com/?a=1&b=2' ), array( 'Widget', '' ) ) ) );
+ob_start();
+slim_snippets_admin_notices();
+$groups_html = ob_get_clean();
+$check(
+	false !== strpos( $groups_html, '<p><strong>Migrated 1 snippet:</strong></p><p><strong>Not migrated:</strong></p><ul class="ul-disc"><li>&quot;a&quot;: x</li></ul><p><strong>Replace &lt;these&gt;:</strong></p><ul class="ul-disc"><li><a href="http://example.com/?a=1&#038;b=2">Page &lt;p&gt;</a></li><li>Widget</li></ul>' )
+	&& false === strpos( $groups_html, 'Empty:' ),
+	'notice notes in headed groups, with links: ' . trim( preg_replace( '/\s+/', ' ', $groups_html ) )
+);
 
-// 25. Code Snippets snippets that are not migrated because they are trashed,
-// or because of their scope or a condition, are flagged for review with their
-// Code Snippets ID, so the migration tables can link to them. Migrated ones
-// are not.
+// 25. Code Snippets snippets that are not migrated because they are trashed
+// or because of their scope are flagged for review with their Code Snippets
+// ID, so the migration tables can link to them. Migrated ones are not. An
+// active snippet with a Code Snippets condition is migrated inactive, and so
+// is one imported from an export (conditionId there), with a note in its
+// description: active, it would run everywhere.
 $review_plan = slim_snippets_cs_plan(
 	array(
 		array_merge( $cs_row( 'cs html', '<p>hi</p>', 1 ), array( 'id' => 41, 'scope' => 'content' ) ),
@@ -470,10 +481,140 @@ $review_plan = slim_snippets_cs_plan(
 		array_merge( $cs_row( 'cs fine', '// fine', 1 ), array( 'id' => 44 ) ),
 	)
 );
-$check(
-	array( true, true, true, false ) === array_column( $review_plan, 'review' ) && array( 41, 42, 43, 44 ) === array_column( $review_plan, 'id' ),
-	'not-migrated snippets flagged for review: ' . wp_json_encode( array_column( $review_plan, 'review' ) )
+$cond_file = array(
+	'generator' => 'Code Snippets v4.1.1',
+	'snippets'  => array( array( 'name' => 'imp cond', 'desc' => '<p>Mine.</p>', 'code' => '// imp cond', 'active' => true, 'conditionId' => 7 ) ),
 );
+$before                           = $latest();
+list( $cond_counts, $cond_notes ) = slim_snippets_import_files( array( array( 'cond.json', $cond_file ) ), 'keep' );
+$cond_id                          = $latest();
+if ( $cond_id > $before ) {
+	$slim_made[] = $cond_id;
+}
+$check(
+	array( true, false, true, false ) === array_column( $review_plan, 'review' ) && array( 41, 42, 43, 44 ) === array_column( $review_plan, 'id' )
+	&& array( 'skip', 'inactive', 'skip', 'active' ) === array_column( $review_plan, 'result' )
+	&& array( false, true, false, false ) === array_column( $review_plan, 'conditional' )
+	&& 7 === $review_plan[1]['snippet']['condition_id']
+	&& 0 === $cond_counts['active'] && 1 === $cond_counts['inactive'] && 'draft' === get_post_status( $cond_id )
+	&& array( '"imp cond": inactive, because it used a Code Snippets condition' ) === $cond_notes
+	&& 0 === strpos( get_post_field( 'post_excerpt', $cond_id ), "Mine.\n\nThis snippet ran only where a Code Snippets condition allowed." ),
+	'not-migrated snippets flagged for review; conditional ones copied inactive with a note: ' . wp_json_encode( array( array_column( $review_plan, 'review' ), array_column( $review_plan, 'result' ), $cond_counts, $cond_notes ) )
+);
+
+// What uses a Code Snippets shortcode, block, Elementor widget or function is
+// listed on the migration page: post content, any custom field (page
+// builders), widgets, Slim Snippets code and Code Snippets code. Nothing else is.
+$embed_page = function ( $content, $meta = array() ) use ( &$slim_made ) {
+	$id          = wp_insert_post( wp_slash( array( 'post_type' => 'page', 'post_status' => 'draft', 'post_title' => 'slim check embed', 'post_content' => $content, 'meta_input' => $meta ) ) );
+	$slim_made[] = $id;
+	return $id;
+};
+$embeds  = array(
+	$embed_page( 'a [code_snippet id=3] b <!-- wp:code-snippets/content {"snippet_id":3} /--><!-- wp:code-snippets/source {"snippet_id":3} /-->' ),
+	$embed_page( '<!-- wp:code-snippets/source {"snippet_id":3} /-->' ),
+	$embed_page( '', array( '_elementor_data' => '[{"widgetType":"code-snippets-content"}]' ) ),
+	$embed_page( '', array( '_fl_builder_data' => 'x [code_snippet_source id=4] y' ) ),
+	$make( "echo do_shortcode( '[code_snippet id=5]' );" ),
+);
+$plain   = $embed_page( '[gallery] code_snippet', array( '_elementor_data' => '[{"widgetType":"text-editor"}]' ) );
+// Widgets are named by title, type and widget area. One is on the site only
+// in an area the theme registers (not in no area or Inactive widgets).
+register_sidebar( array( 'id' => 'slim-check-area', 'name' => 'Slim Check Area' ) );
+$widgets = array(
+	'widget_block'     => fn() => array( 2 => array( 'content' => '<!-- wp:code-snippets/content {"snippet_id":3} /-->' ) ),
+	'widget_text'      => fn() => array(
+		3              => array( 'title' => 'slim check hours', 'text' => '[code_snippet id=6]' ),
+		4              => array( 'title' => 'slim check plain', 'text' => 'hi' ),
+		5              => array( 'title' => 'slim check shown', 'text' => '[code_snippet id=7]' ),
+		'_multiwidget' => 1,
+	),
+	'sidebars_widgets' => fn() => array( 'wp_inactive_widgets' => array( 'text-3', 'text-4' ), 'slim-check-area' => array( 'text-5' ), 'array_version' => 3 ),
+);
+foreach ( $widgets as $option => $value ) {
+	add_filter( 'pre_option_' . $option, $value );
+}
+$found = slim_snippets_cs_embeds(
+	array(
+		array( 'status' => 'active', 'snippet' => array( 'name' => 'cs caller', 'code' => '$s = Code_Snippets\get_snippet( 3 );' ) ),
+		array( 'status' => 'inactive', 'id' => 9, 'snippet' => array( 'name' => 'cs off caller', 'code' => 'code_snippets();' ) ),
+		array( 'status' => 'trash', 'snippet' => array( 'name' => 'cs gone caller', 'code' => 'code_snippets();' ) ),
+		array( 'status' => 'active', 'snippet' => array( 'name' => 'cs plain', 'code' => '// code snippets' ) ),
+	)
+);
+foreach ( $widgets as $option => $value ) {
+	remove_filter( 'pre_option_' . $option, $value );
+}
+unregister_sidebar( 'slim-check-area' );
+$links  = array_column( $found, 1 );
+$labels = array_column( $found, 0 );
+// What each one uses is counted, and custom fields are named: by edit link
+// for posts, by label for the rest.
+$uses_by_link  = array_column( $found, 2, 1 );
+$uses_by_label = array_column( $found, 2, 0 );
+$link_by_label = array_column( $found, 1, 0 );
+$uses_want     = array( '1 shortcode, 2 blocks', '1 block', '1 Elementor widget in custom field _elementor_data', '1 shortcode in custom field _fl_builder_data', '1 shortcode' );
+$uses_got      = array_map( fn( $id ) => isset( $uses_by_link[ get_edit_post_link( $id, 'raw' ) ] ) ? $uses_by_link[ get_edit_post_link( $id, 'raw' ) ] : null, $embeds );
+$check(
+	$uses_want === $uses_got && '1 block' === $uses_by_label['Block widget']
+	&& '1 shortcode' === $uses_by_label['slim check hours (Text widget in Inactive widgets)']
+	&& '1 shortcode' === $uses_by_label['slim check shown (Text widget in Slim Check Area)']
+	&& '1 function call' === $uses_by_label['cs caller (Code Snippets snippet)'],
+	'what each one uses is counted, custom fields named: ' . wp_json_encode( array( $uses_got, $uses_by_label ) )
+);
+$check(
+	! array_diff( array_map( fn( $id ) => get_edit_post_link( $id, 'raw' ), $embeds ), $links ) && ! in_array( get_edit_post_link( $plain, 'raw' ), $links, true )
+	&& in_array( 'slim check embed (Page, Draft)', $labels, true ) && in_array( 'slim check (Slim Snippets snippet, Inactive)', $labels, true )
+	&& ! preg_grep( '/slim check plain/', $labels ) && ! preg_grep( '/^cs (gone caller|plain)/', $labels )
+	&& '' === $link_by_label['cs caller (Code Snippets snippet)'] && false !== strpos( $link_by_label['cs off caller (Code Snippets snippet, Inactive)'], 'id=9' ),
+	'uses of Code Snippets shortcodes, blocks, widgets and functions are listed: ' . wp_json_encode( array_values( array_diff( $labels, array( 'slim check embed (Page, Draft)' ) ) ) )
+);
+// Live on the site first (published, active, in a shown widget area), then
+// the rest; each part by label.
+$live_by_label = array_column( $found, 3, 0 );
+$in_order      = true;
+foreach ( array_slice( $found, 1 ) as $i => $item ) {
+	$prev     = $found[ $i ];
+	$in_order = $in_order && ( $prev[3] === $item[3] ? strnatcasecmp( $prev[0], $item[0] ) <= 0 : $prev[3] );
+}
+$check(
+	$in_order && true === $live_by_label['slim check shown (Text widget in Slim Check Area)'] && true === $live_by_label['cs caller (Code Snippets snippet)']
+	&& false === $live_by_label['slim check embed (Page, Draft)'] && false === $live_by_label['cs off caller (Code Snippets snippet, Inactive)']
+	&& false === $live_by_label['slim check hours (Text widget in Inactive widgets)'],
+	'live on the site first, then the rest, each by label: ' . wp_json_encode( array_map( fn( $item ) => ( $item[3] ? 'live ' : 'not live ' ) . $item[0], $found ) )
+);
+// They are split into lines on the site now and not, the name linked and
+// what it uses after the link.
+list( $live_lines, $later_lines ) = slim_snippets_cs_embed_lines( array( array( 'On', 'http://example.com/', '1 block', true ), array( 'Off', '', '1 shortcode', false ) ) );
+ob_start();
+slim_snippets_print_lists( array( array( 'Now (1)', $live_lines ), array( 'Later (1)', $later_lines ), array( 'Never (0)', array() ) ) );
+$split_html = ob_get_clean();
+$check(
+	'<p><strong>Now (1)</strong></p><ul class="ul-disc"><li><a href="http://example.com/">On</a>: 1 block</li></ul><p><strong>Later (1)</strong></p><ul class="ul-disc"><li>Off: 1 shortcode</li></ul>' === $split_html,
+	'on the site now and not, split under headings: ' . $split_html
+);
+
+// While Code Snippets is active, it runs its copies of the snippets first, so
+// a Slim copy that declares a function or class that already exists is
+// skipped at run time, with an error, instead of taking the site down; other
+// snippets still run. Only checked here while Code Snippets is active.
+$check(
+	'function wp_die()' === slim_snippets_existing( 'function wp_die() {}' ) && 'class WP_Post' === slim_snippets_existing( 'class WP_Post {}' )
+	&& '' === slim_snippets_existing( 'function slim_check_guard_new() {}' ),
+	'declarations that already exist are found'
+);
+if ( defined( 'CODE_SNIPPETS_FILE' ) ) {
+	$guard_ids = array( $make( 'function wp_die() {}' ), $make( "\$GLOBALS['slim_check_guard_ran'] = true;" ) );
+	$guard     = fn() => array( array( $guard_ids[0], 'global', 'function wp_die() {}' ), array( $guard_ids[1], 'global', "\$GLOBALS['slim_check_guard_ran'] = true;" ) );
+	add_filter( 'pre_option_slim_snippets_active', $guard );
+	slim_snippets_run();
+	remove_filter( 'pre_option_slim_snippets_active', $guard );
+	$check(
+		'Not run while the Code Snippets plugin is active: function wp_die() already exists' === get_post_meta( $guard_ids[0], '_slim_snippets_error', true )
+		&& ! empty( $GLOBALS['slim_check_guard_ran'] ) && ! get_post_meta( $guard_ids[1], '_slim_snippets_error', true ),
+		'Code Snippets active: a snippet that would redeclare is skipped, others run: ' . wp_json_encode( get_post_meta( $guard_ids[0], '_slim_snippets_error', true ) )
+	);
+}
 
 // 26. Active CSS and JavaScript snippets are copied inactive from the free
 // Code Snippets plugin, which never ran them, and active from Pro, which did.

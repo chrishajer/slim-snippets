@@ -30,7 +30,7 @@ Every release, newest first. `readme.txt` lists only the current release.
 * Fixed a select-all checkbox showing on a migration table with nothing to select.
 
 = 1.2.3 | 2026-11-25 =
-* Added checkboxes to the migration page, which now lists snippets in Active, Inactive and Trash tables.
+* Added checkboxes to the migration page, which now lists snippets in Active, Inactive, and Trash tables.
 * Added a "view snippet" link for each Code Snippets snippet that is not migrated.
 * Updated the import and migration results to show each count on its own line.
 * Updated the migration page to explain how to switch back to Code Snippets.

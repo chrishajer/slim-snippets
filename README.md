@@ -1,6 +1,6 @@
 # Slim Snippets
 
-Run PHP, CSS and JavaScript snippets without editing `functions.php`. Lightweight and fast, with no cloud services, upsells or tracking.
+Run PHP, CSS, and JavaScript snippets without editing `functions.php`. Lightweight and fast, with no cloud services, upsells, or tracking.
 
 Slim Snippets keeps the parts of a snippets plugin that matter day to day and leaves the rest out.
 
@@ -12,16 +12,16 @@ Slim Snippets keeps the parts of a snippets plugin that matter day to day and le
 - **Errors after activation.** If an active snippet throws an error on a later page load, the error is recorded and shown on the snippet. The snippet stays active, so a visitor cannot switch it off by making it fail.
 - **Safe mode.** Stop all snippets with `define( 'SLIM_SNIPPETS_SAFE_MODE', true );` in `wp-config.php`, or stop them for your own requests only by adding `?slim-snippets-safe-mode=1` to any URL while logged in as a user who can manage snippets.
 - **Fast.** Active snippets are stored in one autoloaded option, so running them adds no database queries.
-- **Title, code, description and tags** for each snippet.
-- **List views:** All, Active, Inactive, Recently Active (snippets deactivated in the last 7 days) and Trash.
-- **Sorting** by name, created date, modified date, ID or priority, ascending or descending.
-- **Search** across the name, code, description and tags.
-- **Revisions** of the code, title and description.
+- **Title, code, description, and tags** for each snippet.
+- **List views:** All, Active, Inactive, Recently Active (snippets deactivated in the last 7 days), and Trash.
+- **Sorting** by name, created date, modified date, ID, or priority, ascending or descending.
+- **Search** across the name, code, description, and tags.
+- **Revisions** of the code, title, and description.
 - **Import and export as JSON** in the same format as Code Snippets, so you can move snippets between the two plugins in either direction. Import several files at once, and choose whether the snippets arrive inactive (the default), keep the status from the file, or are all activated.
 - **Migrate from Code Snippets** on the same site with one click: review and choose what will be copied, then Slim Snippets copies the selected snippets, deactivates the Code Snippets plugin, and activates the copies of its active snippets.
 - **Updates from GitHub.** New releases show on the Plugins and Updates screens like other plugin updates, and auto-updates can be turned on.
 
-No custom database tables. Snippets are stored as a private post type, so the list, trash, search, sorting and revisions are WordPress's own screens.
+No custom database tables. Snippets are stored as a private post type, so the list, trash, search, sorting, and revisions are WordPress's own screens.
 
 Only administrators can manage snippets. On multisite, only super admins can, because snippets run PHP.
 
@@ -60,7 +60,7 @@ On a test site with the plugin active:
 wp eval-file tests/check.php --user=<admin>
 ```
 
-It creates temporary snippets, checks activation, the run order, the runner's error handling and import/export, then deletes them.
+It creates temporary snippets, checks activation, the run order, the runner's error handling, and import/export, then deletes them.
 
 ## Credits
 
