@@ -1403,12 +1403,42 @@ function slim_snippets_cs_plan( $rows = null, $pro = null ) {
  * files are not searched.
  *
  * @param array[] $plan Rows of slim_snippets_cs_plan(), whose code is searched too.
- * @return array[] Each array( label, edit URL or '' ).
+ * @return array[] Each array( label, edit URL or '', what it uses, for
+ *                 example "1 shortcode, 2 blocks" ).
  */
 function slim_snippets_cs_embeds( $plan = array() ) {
 	global $wpdb, $wp_registered_sidebars;
-	$needles = array( '[code_snippet', '<!-- wp:code-snippets/', '"widgetType":"code-snippets-', 'code_snippets(', 'Code_Snippets\\' );
-	$has     = fn( $text ) => (bool) array_filter( $needles, fn( $needle ) => false !== stripos( (string) $text, $needle ) );
+	$kinds   = array(
+		'[code_snippet'                => 'shortcode',
+		'<!-- wp:code-snippets/'       => 'block',
+		'"widgetType":"code-snippets-' => 'widget',
+		'code_snippets('               => 'function',
+		'Code_Snippets\\'              => 'function',
+	);
+	$needles = array_keys( $kinds );
+	// What a text uses, counted, for example "1 shortcode, 2 blocks"; '' for nothing.
+	$what    = function ( $text ) use ( $kinds ) {
+		$text   = strtolower( (string) $text );
+		$counts = array();
+		foreach ( $kinds as $needle => $kind ) {
+			$counts[ $kind ] = ( isset( $counts[ $kind ] ) ? $counts[ $kind ] : 0 ) + substr_count( $text, strtolower( $needle ) );
+		}
+		$words = array(
+			/* translators: %d: number of shortcodes */
+			'shortcode' => _n( '%d shortcode', '%d shortcodes', $counts['shortcode'], 'slim-snippets' ),
+			/* translators: %d: number of blocks */
+			'block'     => _n( '%d block', '%d blocks', $counts['block'], 'slim-snippets' ),
+			/* translators: %d: number of Elementor widgets */
+			'widget'    => _n( '%d Elementor widget', '%d Elementor widgets', $counts['widget'], 'slim-snippets' ),
+			/* translators: %d: number of calls to Code Snippets functions */
+			'function'  => _n( '%d function call', '%d function calls', $counts['function'], 'slim-snippets' ),
+		);
+		$parts = array();
+		foreach ( array_filter( $counts ) as $kind => $count ) {
+			$parts[] = sprintf( $words[ $kind ], $count );
+		}
+		return implode( ', ', $parts );
+	};
 	$likes   = array_map( fn( $needle ) => '%' . $wpdb->esc_like( $needle ) . '%', $needles );
 	$match   = fn( $column ) => '(' . implode( ' OR ', array_fill( 0, count( $likes ), "$column LIKE %s" ) ) . ')';
 	$content = $match( 'post_content' );
@@ -1436,6 +1466,7 @@ function slim_snippets_cs_embeds( $plan = array() ) {
 		$found[] = array(
 			( '' === $title ? __( '(no title)', 'slim-snippets' ) : $title ) . ( $type ? ' (' . $type->labels->singular_name . ')' : '' ),
 			(string) get_edit_post_link( $id, 'raw' ),
+			$what( get_post_field( 'post_content', $id ) . ' ' . maybe_serialize( get_post_meta( $id ) ) ),
 		);
 	}
 	// Each widget by its title, type and widget area, for example
@@ -1449,25 +1480,27 @@ function slim_snippets_cs_embeds( $plan = array() ) {
 	);
 	foreach ( $types as $base => $type ) {
 		foreach ( (array) get_option( 'widget_' . $base, array() ) as $number => $widget ) {
-			if ( ! is_int( $number ) || ! $has( maybe_serialize( $widget ) ) ) {
+			$uses = is_int( $number ) ? $what( maybe_serialize( $widget ) ) : '';
+			if ( '' === $uses ) {
 				continue;
 			}
 			$label = $type;
-			foreach ( $areas as $area => $ids ) {
-				if ( in_array( $base . '-' . $number, (array) $ids, true ) ) {
+			foreach ( $areas as $area => $members ) {
+				if ( in_array( $base . '-' . $number, (array) $members, true ) ) {
 					$name = 'wp_inactive_widgets' === $area ? __( 'Inactive widgets', 'slim-snippets' ) : ( isset( $wp_registered_sidebars[ $area ]['name'] ) ? $wp_registered_sidebars[ $area ]['name'] : $area );
 					/* translators: 1: for example "Text widget", 2: widget area, for example "Footer" */
 					$label = sprintf( __( '%1$s in %2$s', 'slim-snippets' ), $type, $name );
 				}
 			}
 			$title   = isset( $widget['title'] ) ? trim( wp_strip_all_tags( (string) $widget['title'] ) ) : '';
-			$found[] = array( '' === $title ? $label : $title . ' (' . $label . ')', $link );
+			$found[] = array( '' === $title ? $label : $title . ' (' . $label . ')', $link, $uses );
 		}
 	}
 	foreach ( $plan as $item ) {
-		if ( 'trash' !== $item['status'] && $has( $item['snippet']['code'] ) ) {
+		$uses = 'trash' === $item['status'] ? '' : $what( $item['snippet']['code'] );
+		if ( '' !== $uses ) {
 			/* translators: %s: snippet name */
-			$found[] = array( sprintf( __( '%s (Code Snippets snippet)', 'slim-snippets' ), $item['snippet']['name'] ), '' );
+			$found[] = array( sprintf( __( '%s (Code Snippets snippet)', 'slim-snippets' ), $item['snippet']['name'] ), '', $uses );
 		}
 	}
 	return $found;
@@ -1572,8 +1605,15 @@ function slim_snippets_cs_section() {
 				<p><strong><?php esc_html_e( 'Replace these before you migrate', 'slim-snippets' ); ?></strong></p>
 				<p><?php esc_html_e( 'They use a Code Snippets shortcode, block, Elementor widget or function. Once the Code Snippets plugin is deactivated, a shortcode shows as plain text, a block or widget shows nothing, and a call to one of its functions fails.', 'slim-snippets' ); ?></p>
 				<ul class="ul-disc">
-					<?php foreach ( $embeds as list( $label, $link ) ) : ?>
-						<li><?php echo $link ? '<a href="' . esc_url( $link ) . '">' . esc_html( $label ) . '</a>' : esc_html( $label ); ?></li>
+					<?php foreach ( $embeds as list( $label, $link, $uses ) ) : ?>
+						<li>
+							<?php
+							echo $link ? '<a href="' . esc_url( $link ) . '">' . esc_html( $label ) . '</a>' : esc_html( $label );
+							if ( $uses ) {
+								echo ': ' . esc_html( $uses );
+							}
+							?>
+						</li>
 					<?php endforeach; ?>
 				</ul>
 				<p><?php echo esc_html( __( 'Searched: the content and custom fields of posts, pages and other post types (page builders such as Elementor included), widgets, and snippet code.', 'slim-snippets' ) . ' ' . $elsewhere ); ?></p>
@@ -1766,9 +1806,9 @@ add_action(
 		if ( ! is_plugin_active_for_network( $file ) ) {
 			deactivate_plugins( $file );
 			// The copies are Slim Snippets snippets now, so only posts are searched, not the plan.
-			foreach ( slim_snippets_cs_embeds() as list( $label ) ) {
-				/* translators: %s: for example "About (Page)" or "Opening hours (Text widget in Footer)" */
-				$notes[] = sprintf( __( '%s uses a Code Snippets shortcode, block, Elementor widget or function, which no longer works', 'slim-snippets' ), $label );
+			foreach ( slim_snippets_cs_embeds() as list( $label, , $uses ) ) {
+				/* translators: 1: name of a post, widget or snippet, 2: what it uses, such as two blocks */
+				$notes[] = sprintf( __( '%1$s still uses Code Snippets (%2$s), which no longer works', 'slim-snippets' ), $label, $uses );
 			}
 		}
 		foreach ( array_keys( $errors, '', true ) as $id ) {

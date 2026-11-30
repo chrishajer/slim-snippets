@@ -502,7 +502,7 @@ $embed_page = function ( $content, $meta = array() ) use ( &$slim_made ) {
 	return $id;
 };
 $embeds  = array(
-	$embed_page( 'a [code_snippet id=3] b' ),
+	$embed_page( 'a [code_snippet id=3] b <!-- wp:code-snippets/content {"snippet_id":3} /--><!-- wp:code-snippets/source {"snippet_id":3} /-->' ),
 	$embed_page( '<!-- wp:code-snippets/source {"snippet_id":3} /-->' ),
 	$embed_page( '', array( '_elementor_data' => '[{"widgetType":"code-snippets-content"}]' ) ),
 	$embed_page( '', array( '_fl_builder_data' => 'x [code_snippet_source id=4] y' ) ),
@@ -530,6 +530,16 @@ foreach ( $widgets as $option => $value ) {
 }
 $links  = array_column( $found, 1 );
 $labels = array_column( $found, 0 );
+// What each one uses is counted: by edit link for posts, by label for the rest.
+$uses_by_link  = array_column( $found, 2, 1 );
+$uses_by_label = array_column( $found, 2, 0 );
+$uses_want     = array( '1 shortcode, 2 blocks', '1 block', '1 Elementor widget', '1 shortcode', '1 shortcode' );
+$uses_got      = array_map( fn( $id ) => isset( $uses_by_link[ get_edit_post_link( $id, 'raw' ) ] ) ? $uses_by_link[ get_edit_post_link( $id, 'raw' ) ] : null, $embeds );
+$check(
+	$uses_want === $uses_got && '1 block' === $uses_by_label['Block widget'] && '1 shortcode' === $uses_by_label['slim check hours (Text widget in Inactive widgets)']
+	&& '1 function call' === $uses_by_label['cs caller (Code Snippets snippet)'],
+	'what each one uses is counted: ' . wp_json_encode( array( $uses_got, $uses_by_label ) )
+);
 $check(
 	! array_diff( array_map( fn( $id ) => get_edit_post_link( $id, 'raw' ), $embeds ), $links ) && ! in_array( get_edit_post_link( $plain, 'raw' ), $links, true )
 	&& in_array( 'slim check embed (Page)', $labels, true ) && in_array( 'Block widget', $labels, true ) && in_array( 'slim check hours (Text widget in Inactive widgets)', $labels, true ) && ! preg_grep( '/slim check plain/', $labels )
