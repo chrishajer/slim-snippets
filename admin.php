@@ -1545,7 +1545,7 @@ function slim_snippets_cs_section() {
 	if ( ! $network ) :
 		$embeds = slim_snippets_cs_embeds( $plan );
 		/* translators: %s: example PHP code */
-		$elsewhere = sprintf( __( 'Theme files, plugin files, and theme and plugin settings are not searched: check them too, for example for %s.', 'slim-snippets' ), 'do_shortcode( \'[code_snippet id=…]\' ), code_snippets() or Code_Snippets\\get_snippet()' );
+		$elsewhere = sprintf( __( 'Theme files, plugin files, and theme and plugin settings are not searched, so check them too for code such as %s.', 'slim-snippets' ), 'do_shortcode( \'[code_snippet id=…]\' ), code_snippets() or Code_Snippets\\get_snippet()' );
 		?>
 		<div class="notice <?php echo $embeds ? 'notice-warning' : 'notice-info'; ?> inline">
 			<?php if ( $embeds ) : ?>
