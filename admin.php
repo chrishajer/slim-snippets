@@ -1631,7 +1631,7 @@ function slim_snippets_cs_check( $ids ) {
 			$clash = array_intersect_key( $found, $taken );
 			if ( $clash ) {
 				/* translators: %s: for example "function my_helper()" or "class My_Class" */
-				$error = sprintf( __( 'Cannot redeclare %s: it already exists in another snippet, a plugin or the theme', 'slim-snippets' ), reset( $clash ) );
+				$error = sprintf( __( 'Cannot redeclare %s: it already exists in another snippet, a plugin, or the theme', 'slim-snippets' ), reset( $clash ) );
 			} else {
 				$taken += $found;
 			}
@@ -1702,7 +1702,7 @@ function slim_snippets_cs_section() {
 		<div class="notice notice-warning inline">
 			<?php if ( $embeds ) : ?>
 				<p><strong><?php esc_html_e( 'Replace these before you migrate', 'slim-snippets' ); ?></strong></p>
-				<p><?php esc_html_e( 'They use a Code Snippets shortcode, block, Elementor widget or function. Once the Code Snippets plugin is deactivated, a shortcode will show as plain text, a block or widget will show nothing, and a call to one of its functions will fail. Those not on the site now will break only once they are published, activated or placed in a widget area the theme shows.', 'slim-snippets' ); ?></p>
+				<p><?php esc_html_e( 'They use a Code Snippets shortcode, block, Elementor widget, or function. Once the Code Snippets plugin is deactivated, a shortcode will show as plain text, a block or widget will show nothing, and a call to one of its functions will fail. Those not on the site now will break only once they are published, activated, or placed in a widget area the theme shows.', 'slim-snippets' ); ?></p>
 				<?php
 				list( $live, $later ) = slim_snippets_cs_embed_lines( $embeds );
 				slim_snippets_print_lists(
@@ -1714,9 +1714,9 @@ function slim_snippets_cs_section() {
 					)
 				);
 				?>
-				<p><?php echo esc_html( __( 'Searched: the content and custom fields of posts, pages and other post types (page builders such as Elementor included), widgets, and snippet code.', 'slim-snippets' ) . ' ' . $elsewhere ); ?></p>
+				<p><?php echo esc_html( __( 'Searched: the content and custom fields of posts, pages, and other post types (page builders such as Elementor included), widgets, and snippet code.', 'slim-snippets' ) . ' ' . $elsewhere ); ?></p>
 			<?php else : ?>
-				<p><?php echo esc_html( __( 'No Code Snippets shortcodes, blocks, Elementor widgets or functions were found in the content and custom fields of posts, pages and other post types (page builders such as Elementor included), in widgets or in snippet code.', 'slim-snippets' ) . ' ' . $elsewhere ); ?></p>
+				<p><?php echo esc_html( __( 'No Code Snippets shortcodes, blocks, Elementor widgets, or functions were found in the content and custom fields of posts, pages, and other post types (page builders such as Elementor included), in widgets, or in snippet code.', 'slim-snippets' ) . ' ' . $elsewhere ); ?></p>
 			<?php endif; ?>
 		</div>
 	<?php endif; ?>
@@ -1949,7 +1949,7 @@ add_action(
 		/* translators: %d: number of items */
 		$groups[ sprintf( __( 'Replace these, on the site now (%d): they still use Code Snippets, which is now deactivated:', 'slim-snippets' ), count( $live ) ) ] = $live;
 		/* translators: %d: number of items */
-		$groups[ sprintf( __( 'Replace these too, not on the site now (%d). They will break once published, activated or placed in a widget area the theme shows:', 'slim-snippets' ), count( $later ) ) ] = $later;
+		$groups[ sprintf( __( 'Replace these too, not on the site now (%d). They will break once published, activated, or placed in a widget area the theme shows:', 'slim-snippets' ), count( $later ) ) ] = $later;
 		slim_snippets_notice(
 			array_filter( $groups ) ? 'warning' : 'success',
 			/* translators: %d: number of snippets */

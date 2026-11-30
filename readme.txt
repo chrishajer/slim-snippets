@@ -8,7 +8,7 @@ Stable tag: 1.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Run PHP, CSS and JavaScript snippets without editing functions.php. Lightweight and fast, with no cloud services, upsells or tracking.
+Run PHP, CSS, and JavaScript snippets without editing functions.php. Lightweight and fast, with no cloud services, upsells, or tracking.
 
 == Description ==
 
@@ -22,16 +22,16 @@ Slim Snippets keeps the parts of a snippets plugin that matter day to day and le
 * **Errors after activation.** If an active snippet throws an error on a later page load, the error is recorded and shown on the snippet. The snippet stays active, so a visitor cannot switch it off by making it fail.
 * **Safe mode.** Stop all snippets with `define( 'SLIM_SNIPPETS_SAFE_MODE', true );` in `wp-config.php`, or stop them for your own requests only by adding `?slim-snippets-safe-mode=1` to any URL while logged in as a user who can manage snippets.
 * **Fast.** Active snippets are stored in one autoloaded option, so running them adds no database queries.
-* **Title, code, description and tags** for each snippet.
-* **List views:** All, Active, Inactive, Recently Active (snippets deactivated in the last 7 days) and Trash.
-* **Sorting** by name, created date, modified date, ID or priority, ascending or descending.
-* **Search** across the name, code, description and tags.
-* **Revisions** of the code, title and description.
+* **Title, code, description, and tags** for each snippet.
+* **List views:** All, Active, Inactive, Recently Active (snippets deactivated in the last 7 days), and Trash.
+* **Sorting** by name, created date, modified date, ID, or priority, ascending or descending.
+* **Search** across the name, code, description, and tags.
+* **Revisions** of the code, title, and description.
 * **Import and export as JSON** in the same format as Code Snippets, so you can move snippets between the two plugins in either direction. Import several files at once, and choose whether the snippets arrive inactive (the default), keep the status from the file, or are all activated.
 * **Migrate from Code Snippets** on the same site with one click: review and choose what will be copied, then Slim Snippets copies the selected snippets, deactivates the Code Snippets plugin, and activates the copies of its active snippets.
 * **Updates from GitHub.** New releases show on the Plugins and Updates screens like other plugin updates, and auto-updates can be turned on.
 
-No custom database tables. Snippets are stored as a private post type, so the list, trash, search, sorting and revisions are WordPress's own screens.
+No custom database tables. Snippets are stored as a private post type, so the list, trash, search, sorting, and revisions are WordPress's own screens.
 
 Only administrators can manage snippets. On multisite, only super admins can, because snippets run PHP.
 
@@ -50,10 +50,10 @@ If `wp-config.php` sets `DISALLOW_UNFILTERED_HTML` to true, nobody can manage sn
 If the Code Snippets plugin is active on the same site, Slim Snippets can migrate them for you:
 
 1. Go to Snippets > Import / Export. While the Code Snippets plugin is active, Migrate from Code Snippets is the first section.
-2. Review the lists of active, inactive and trashed snippets and what will happen to each. Every snippet that can be migrated is selected; clear the ones you do not want.
+2. Review the lists of active, inactive, and trashed snippets and what will happen to each. Every snippet that can be migrated is selected; clear the ones you do not want.
 3. Click the Migrate button. Slim Snippets copies the selected snippets, deactivates the Code Snippets plugin, and activates the copies of the snippets that were active in Code Snippets.
 
-Trashed snippets and snippets with scopes that Slim Snippets does not support (shortcodes and HTML content) are not migrated. A snippet that is already in Slim Snippets (same name and code) is not copied again; if that copy is inactive and the snippet is active in Code Snippets, the copy is activated. Run-once snippets are copied inactive, and so are CSS and JavaScript snippets from the free Code Snippets plugin, which does not run them. Snippets that use a Code Snippets condition are copied (and imported) inactive, because Slim Snippets has no conditions; add that check to the code before you activate them. The migration page also lists what uses a Code Snippets shortcode, block, Elementor widget or function, so you can replace it first: once Code Snippets is deactivated, a shortcode will show as plain text, a block or widget will show nothing, and a call to one of its functions will fail. It searches the content and custom fields of posts, pages and other post types (page builders included), widgets, and snippet code, but not theme or plugin files or settings, so check those too.
+Trashed snippets and snippets with scopes that Slim Snippets does not support (shortcodes and HTML content) are not migrated. A snippet that is already in Slim Snippets (same name and code) is not copied again; if that copy is inactive and the snippet is active in Code Snippets, the copy is activated. Run-once snippets are copied inactive, and so are CSS and JavaScript snippets from the free Code Snippets plugin, which does not run them. Snippets that use a Code Snippets condition are copied (and imported) inactive, because Slim Snippets has no conditions; add that check to the code before you activate them. The migration page also lists what uses a Code Snippets shortcode, block, Elementor widget, or function, so you can replace it first: once Code Snippets is deactivated, a shortcode will show as plain text, a block or widget will show nothing, and a call to one of its functions will fail. It searches the content and custom fields of posts, pages, and other post types (page builders included), widgets, and snippet code, but not theme or plugin files or settings, so check those too.
 
 A copy with a syntax error, or one that declares a function or class that already exists, stays inactive and is named in the notice. The Code Snippets plugin and its snippets are not changed or deleted. To switch back, deactivate Slim Snippets first, then reactivate Code Snippets. If the Code Snippets plugin is network-activated on multisite, it is not deactivated and every snippet is copied inactive.
 

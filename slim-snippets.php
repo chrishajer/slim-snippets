@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Slim Snippets
  * Plugin URI:        https://github.com/chrishajer/slim-snippets
- * Description:       Run PHP, CSS and JavaScript snippets without editing functions.php. Migrate from the Code Snippets plugin or import its exports.
+ * Description:       Run PHP, CSS, and JavaScript snippets without editing functions.php. Migrate from the Code Snippets plugin or import its exports.
  * Version:           1.3.1
  * Requires at least: 6.0
  * Requires PHP:      7.4
@@ -451,7 +451,7 @@ function slim_snippets_redeclared( $code, $id = 0 ) {
 		$exists = $exists ? $exists : ( isset( $taken[ $key ] ) ? $label : '' );
 	}
 	/* translators: %s: for example "function my_helper()" or "class My_Class" */
-	return $exists ? sprintf( __( 'Cannot redeclare %s: it already exists in another snippet, a plugin or the theme', 'slim-snippets' ), $exists ) : '';
+	return $exists ? sprintf( __( 'Cannot redeclare %s: it already exists in another snippet, a plugin, or the theme', 'slim-snippets' ), $exists ) : '';
 }
 
 /**
