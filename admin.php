@@ -146,12 +146,14 @@ function slim_snippets_admin_notices() {
 
 	foreach ( $notices as $notice ) {
 		list( $type, $message, $detail, $items ) = array_pad( $notice, 4, array() );
-		printf( '<div class="notice notice-%s is-dismissible"><p>%s</p>', esc_attr( $type ), esc_html( $message ) );
+		// With headed lists below it (migration notes), the message is bold like the headings.
+		$headed = is_array( $detail ) && array_filter( array_keys( $detail ), 'is_string' );
+		printf( $headed ? '<div class="notice notice-%s is-dismissible"><p><strong>%s</strong></p>' : '<div class="notice notice-%s is-dismissible"><p>%s</p>', esc_attr( $type ), esc_html( $message ) );
 		// The items, then a list-type detail (import notes) or headed lists
 		// (migration notes), as bulleted lists. A string detail, such as a
 		// snippet's output, stays preformatted.
 		$lists = array( array( '', $items ) );
-		if ( is_array( $detail ) && array_filter( array_keys( $detail ), 'is_string' ) ) {
+		if ( $headed ) {
 			foreach ( $detail as $heading => $lines ) {
 				$lists[] = array( $heading, $lines );
 			}

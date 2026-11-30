@@ -462,7 +462,7 @@ ob_start();
 slim_snippets_admin_notices();
 $groups_html = ob_get_clean();
 $check(
-	false !== strpos( $groups_html, '<p><strong>Not migrated:</strong></p><ul class="ul-disc"><li>&quot;a&quot;: x</li></ul><p><strong>Replace &lt;these&gt;:</strong></p><ul class="ul-disc"><li><a href="http://example.com/?a=1&#038;b=2">Page &lt;p&gt;</a></li><li>Widget</li></ul>' )
+	false !== strpos( $groups_html, '<p><strong>Migrated 1 snippet:</strong></p><p><strong>Not migrated:</strong></p><ul class="ul-disc"><li>&quot;a&quot;: x</li></ul><p><strong>Replace &lt;these&gt;:</strong></p><ul class="ul-disc"><li><a href="http://example.com/?a=1&#038;b=2">Page &lt;p&gt;</a></li><li>Widget</li></ul>' )
 	&& false === strpos( $groups_html, 'Empty:' ),
 	'notice notes in headed groups, with links: ' . trim( preg_replace( '/\s+/', ' ', $groups_html ) )
 );
