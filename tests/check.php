@@ -458,10 +458,12 @@ $check(
 	'notice items and notes render as bulleted lists: ' . trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( $notes_html ) ) )
 );
 
-// 25. Code Snippets snippets that are not migrated because they are trashed,
-// or because of their scope or a condition, are flagged for review with their
-// Code Snippets ID, so the migration tables can link to them. Migrated ones
-// are not.
+// 25. Code Snippets snippets that are not migrated because they are trashed
+// or because of their scope are flagged for review with their Code Snippets
+// ID, so the migration tables can link to them. Migrated ones are not. An
+// active snippet with a Code Snippets condition is migrated inactive, and so
+// is one imported from an export (conditionId there), with a note in its
+// description: active, it would run everywhere.
 $review_plan = slim_snippets_cs_plan(
 	array(
 		array_merge( $cs_row( 'cs html', '<p>hi</p>', 1 ), array( 'id' => 41, 'scope' => 'content' ) ),
@@ -470,9 +472,25 @@ $review_plan = slim_snippets_cs_plan(
 		array_merge( $cs_row( 'cs fine', '// fine', 1 ), array( 'id' => 44 ) ),
 	)
 );
+$cond_file = array(
+	'generator' => 'Code Snippets v4.1.1',
+	'snippets'  => array( array( 'name' => 'imp cond', 'desc' => '<p>Mine.</p>', 'code' => '// imp cond', 'active' => true, 'conditionId' => 7 ) ),
+);
+$before                           = $latest();
+list( $cond_counts, $cond_notes ) = slim_snippets_import_files( array( array( 'cond.json', $cond_file ) ), 'keep' );
+$cond_id                          = $latest();
+if ( $cond_id > $before ) {
+	$slim_made[] = $cond_id;
+}
 $check(
-	array( true, true, true, false ) === array_column( $review_plan, 'review' ) && array( 41, 42, 43, 44 ) === array_column( $review_plan, 'id' ),
-	'not-migrated snippets flagged for review: ' . wp_json_encode( array_column( $review_plan, 'review' ) )
+	array( true, false, true, false ) === array_column( $review_plan, 'review' ) && array( 41, 42, 43, 44 ) === array_column( $review_plan, 'id' )
+	&& array( 'skip', 'inactive', 'skip', 'active' ) === array_column( $review_plan, 'result' )
+	&& array( false, true, false, false ) === array_column( $review_plan, 'conditional' )
+	&& 7 === $review_plan[1]['snippet']['condition_id']
+	&& 0 === $cond_counts['active'] && 1 === $cond_counts['inactive'] && 'draft' === get_post_status( $cond_id )
+	&& array( '"imp cond": inactive, because it used a Code Snippets condition' ) === $cond_notes
+	&& 0 === strpos( get_post_field( 'post_excerpt', $cond_id ), "Mine.\n\nThis snippet ran only where a Code Snippets condition allowed." ),
+	'not-migrated snippets flagged for review; conditional ones copied inactive with a note: ' . wp_json_encode( array( array_column( $review_plan, 'review' ), array_column( $review_plan, 'result' ), $cond_counts, $cond_notes ) )
 );
 
 // 26. Active CSS and JavaScript snippets are copied inactive from the free

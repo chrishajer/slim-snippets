@@ -922,6 +922,18 @@ function slim_snippets_html_to_text( $html ) {
 }
 
 /**
+ * Whether a Code Snippets snippet ran only where a Code Snippets condition
+ * allowed. Slim Snippets has no conditions, so such a snippet is copied
+ * inactive: active, it would run everywhere.
+ *
+ * @param array $snippet Code Snippets table row or export entry.
+ * @return bool
+ */
+function slim_snippets_has_condition( $snippet ) {
+	return ! empty( $snippet['condition_id'] ) || ! empty( $snippet['conditionId'] );
+}
+
+/**
  * Import one snippet from Slim Snippets or Code Snippets export data, as an
  * inactive snippet (or into the Trash). Activating is up to the caller.
  *
@@ -944,7 +956,10 @@ function slim_snippets_import_snippet( $snippet, $from_code_snippets = false, $k
 
 	$desc = isset( $snippet['desc'] ) ? $snippet['desc'] : ( isset( $snippet['description'] ) ? $snippet['description'] : '' );
 	$desc = $from_code_snippets ? slim_snippets_html_to_text( $desc ) : $desc;
-	$id   = wp_insert_post(
+	if ( slim_snippets_has_condition( $snippet ) ) {
+		$desc = trim( $desc . "\n\n" . __( 'This snippet ran only where a Code Snippets condition allowed. Add that check to the code before you activate it.', 'slim-snippets' ) );
+	}
+	$id = wp_insert_post(
 		wp_slash(
 			array(
 				'post_type'    => 'slim_snippet',
@@ -1010,8 +1025,13 @@ function slim_snippets_import_files( $files, $status, $activate = true ) {
 				$notes[] = $note;
 				continue;
 			}
-			// An import never runs a run-once snippet.
-			$wanted = $activate && ( 'active' === $status || ( 'keep' === $status && ! empty( $snippet['active'] ) ) );
+			// An import never runs a run-once snippet, or a snippet without its condition.
+			$cond   = slim_snippets_has_condition( $snippet );
+			$wanted = $activate && ! $cond && ( 'active' === $status || ( 'keep' === $status && ! empty( $snippet['active'] ) ) );
+			if ( $cond ) {
+				/* translators: %s: snippet name */
+				$notes[] = sprintf( __( '"%s": inactive, because it used a Code Snippets condition', 'slim-snippets' ), get_the_title( $id ) );
+			}
 			if ( $wanted && 'single-use' !== slim_snippets_scope( $id ) ) {
 				$queue[] = $id;
 			} else {
@@ -1268,12 +1288,13 @@ add_action(
  *                 (why it is skipped, or ''), 'existing' (ID of the inactive
  *                 Slim Snippets copy to activate instead of copying again, or 0),
  *                 'id' (the snippet's ID in Code Snippets), 'review' (true
- *                 when the snippet is not migrated because it is trashed, its
- *                 scope is not supported or it uses a condition, so its code
- *                 would be lost from view once Code Snippets is deactivated)
- *                 and 'free_asset'
+ *                 when the snippet is not migrated because it is trashed or
+ *                 its scope is not supported, so its code would be lost from
+ *                 view once Code Snippets is deactivated), 'free_asset'
  *                 (true when it is an active CSS or JavaScript snippet that the
- *                 free Code Snippets plugin never ran, so it is copied inactive).
+ *                 free Code Snippets plugin never ran, so it is copied inactive)
+ *                 and 'conditional' (true when it uses a Code Snippets
+ *                 condition, so it is copied inactive).
  *
  * @param bool|null    $pro  Whether Code Snippets Pro is the plugin migrated from;
  *                           null reads CODE_SNIPPETS_PRO.
@@ -1314,7 +1335,8 @@ function slim_snippets_cs_plan( $rows = null, $pro = null ) {
 		$name     = sanitize_text_field( $row['name'] );
 		$status   = (int) $row['active'] < 0 ? 'trash' : ( (int) $row['active'] ? 'active' : 'inactive' );
 		$free_css = ! $pro && 'active' === $status && isset( SLIM_SNIPPETS_OUTPUT_HOOKS[ $row['scope'] ] );
-		$active   = $can_activate && 'active' === $status && 'single-use' !== $row['scope'] && ! $free_css;
+		$cond     = slim_snippets_has_condition( $row );
+		$active   = $can_activate && 'active' === $status && 'single-use' !== $row['scope'] && ! $free_css && ! $cond;
 		$key      = $key_of( $name, $row['code'] );
 		$dup      = isset( $have[ $key ] ) ? $have[ $key ] : null;
 		$note     = '';
@@ -1326,9 +1348,6 @@ function slim_snippets_cs_plan( $rows = null, $pro = null ) {
 		} elseif ( ! array_key_exists( $row['scope'], slim_snippets_scopes() ) ) {
 			/* translators: %s: Code Snippets scope name */
 			$note   = sprintf( __( 'scope "%s" is not supported', 'slim-snippets' ), $row['scope'] );
-			$review = true;
-		} elseif ( ! empty( $row['condition_id'] ) ) {
-			$note   = __( 'uses a Code Snippets condition, which is not supported', 'slim-snippets' );
 			$review = true;
 		} elseif ( is_int( $dup ) ) {
 			$twin = __( 'duplicate of another Code Snippets snippet with the same name and code', 'slim-snippets' );
@@ -1350,21 +1369,23 @@ function slim_snippets_cs_plan( $rows = null, $pro = null ) {
 			$have[ $key ] = count( $plan );
 		}
 		$plan[] = array(
-			'snippet'    => array(
-				'name'     => $name,
-				'desc'     => $row['description'],
-				'code'     => $row['code'],
-				'tags'     => $row['tags'],
-				'scope'    => $row['scope'],
-				'priority' => $row['priority'],
+			'snippet'     => array(
+				'name'         => $name,
+				'desc'         => $row['description'],
+				'code'         => $row['code'],
+				'tags'         => $row['tags'],
+				'scope'        => $row['scope'],
+				'priority'     => $row['priority'],
+				'condition_id' => $cond ? (int) $row['condition_id'] : 0,
 			),
-			'status'     => $status,
-			'result'     => $note ? 'skip' : ( $active ? 'active' : 'inactive' ),
-			'note'       => $note,
-			'existing'   => $existing,
-			'id'         => isset( $row['id'] ) ? (int) $row['id'] : 0,
-			'review'     => $review,
-			'free_asset' => $free_css && ! $note,
+			'status'      => $status,
+			'result'      => $note ? 'skip' : ( $active ? 'active' : 'inactive' ),
+			'note'        => $note,
+			'existing'    => $existing,
+			'id'          => isset( $row['id'] ) ? (int) $row['id'] : 0,
+			'review'      => $review,
+			'free_asset'  => $free_css && ! $note,
+			'conditional' => $cond && ! $note,
 		);
 	}
 	return $plan;
@@ -1425,6 +1446,7 @@ function slim_snippets_cs_section() {
 	$network = is_plugin_active_for_network( plugin_basename( CODE_SNIPPETS_FILE ) );
 	$review  = array_filter( array_column( $plan, 'review' ) );
 	$assets  = array_filter( array_column( $plan, 'free_asset' ) );
+	$conds   = array_filter( array_column( $plan, 'conditional' ) );
 	?>
 	<h2 id="migrate"><?php esc_html_e( 'Migrate from Code Snippets', 'slim-snippets' ); ?></h2>
 	<ul class="ul-disc">
@@ -1442,6 +1464,9 @@ function slim_snippets_cs_section() {
 			esc_html_e( 'Snippets that are active in Code Snippets are active in Slim Snippets after migrating, except run-once snippets, which are copied inactive.', 'slim-snippets' );
 			if ( $assets ) {
 				echo ' ' . esc_html__( 'CSS and JavaScript snippets are copied inactive too, because the free Code Snippets plugin does not run them.', 'slim-snippets' );
+			}
+			if ( $conds ) {
+				echo ' ' . esc_html__( 'Snippets that use a Code Snippets condition are copied inactive too, because Slim Snippets has no conditions. A note in their description says to add that check to the code before activating them.', 'slim-snippets' );
 			}
 			?>
 		</li>
@@ -1538,6 +1563,8 @@ function slim_snippets_cs_section() {
 									}
 								} elseif ( $item['existing'] ) {
 									esc_html_e( 'Active (activates the copy already in Slim Snippets)', 'slim-snippets' );
+								} elseif ( $item['conditional'] ) {
+									esc_html_e( 'Inactive (it used a Code Snippets condition: add that check to the code before you activate it)', 'slim-snippets' );
 								} elseif ( $item['free_asset'] ) {
 									esc_html_e( 'Inactive (CSS and JavaScript snippets do not run in the free Code Snippets plugin)', 'slim-snippets' );
 								} else {
@@ -1615,6 +1642,10 @@ add_action(
 				$queue[] = $id;
 			} else {
 				++$counts['inactive'];
+				if ( $item['conditional'] ) {
+					/* translators: %s: snippet name */
+					$notes[] = sprintf( __( '"%s": inactive, because it used a Code Snippets condition', 'slim-snippets' ), get_the_title( $id ) );
+				}
 			}
 		}
 
