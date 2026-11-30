@@ -1433,7 +1433,11 @@ function slim_snippets_cs_edit_url( $id ) {
  * @param array[] $plan Rows of slim_snippets_cs_plan(), whose code is searched too.
  * @return array[] Each array( label, edit URL or '' when there is no screen
  *                 to link to, what it uses and where, for example
- *                 "2 blocks; 1 shortcode in custom field _elementor_data" ).
+ *                 "2 blocks; 1 shortcode in custom field _elementor_data",
+ *                 whether it is live ). What is live on the site comes first:
+ *                 published posts, active snippets and widgets in an area the
+ *                 theme shows. Drafts, private and scheduled posts, inactive
+ *                 snippets and hidden widgets follow. Each part is by label.
  */
 function slim_snippets_cs_embeds( $plan = array() ) {
 	global $wpdb, $wp_registered_sidebars;
@@ -1520,6 +1524,7 @@ function slim_snippets_cs_embeds( $plan = array() ) {
 			( '' === $title ? __( '(no title)', 'slim-snippets' ) : $title ) . ( $about ? ' (' . implode( ', ', $about ) . ')' : '' ),
 			(string) get_edit_post_link( $id, 'raw' ), // '' for a post type without an edit screen.
 			implode( '; ', array_filter( $uses ) ),
+			'publish' === get_post_status( $id ),
 		);
 	}
 
@@ -1555,7 +1560,7 @@ function slim_snippets_cs_embeds( $plan = array() ) {
 			// "Opening hours (Text widget in Footer)", or without a title "Text widget in Footer".
 			$title   = isset( $widget['title'] ) ? trim( wp_strip_all_tags( (string) $widget['title'] ) ) : '';
 			$head    = '' === $title ? array_shift( $about ) : $title;
-			$found[] = array( $head . ( $about ? ' (' . implode( ', ', $about ) . ')' : '' ), $link, $uses );
+			$found[] = array( $head . ( $about ? ' (' . implode( ', ', $about ) . ')' : '' ), $link, $uses, $shown );
 		}
 	}
 
@@ -1567,9 +1572,11 @@ function slim_snippets_cs_embeds( $plan = array() ) {
 				$item['snippet']['name'] . ' (' . $about . ')',
 				empty( $item['id'] ) ? '' : slim_snippets_cs_edit_url( $item['id'] ),
 				$uses,
+				'active' === $item['status'],
 			);
 		}
 	}
+	usort( $found, fn( $a, $b ) => $a[3] === $b[3] ? strnatcasecmp( $a[0], $b[0] ) : ( $a[3] ? -1 : 1 ) );
 	return $found;
 }
 

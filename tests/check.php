@@ -570,6 +570,20 @@ $check(
 	&& '' === $link_by_label['cs caller (Code Snippets snippet)'] && false !== strpos( $link_by_label['cs off caller (Code Snippets snippet, Inactive)'], 'id=9' ),
 	'uses of Code Snippets shortcodes, blocks, widgets and functions are listed: ' . wp_json_encode( array_values( array_diff( $labels, array( 'slim check embed (Page, Draft)' ) ) ) )
 );
+// Live on the site first (published, active, in a shown widget area), then
+// the rest; each part by label.
+$live_by_label = array_column( $found, 3, 0 );
+$in_order      = true;
+foreach ( array_slice( $found, 1 ) as $i => $item ) {
+	$prev     = $found[ $i ];
+	$in_order = $in_order && ( $prev[3] === $item[3] ? strnatcasecmp( $prev[0], $item[0] ) <= 0 : $prev[3] );
+}
+$check(
+	$in_order && true === $live_by_label['slim check shown (Text widget in Slim Check Area)'] && true === $live_by_label['cs caller (Code Snippets snippet)']
+	&& false === $live_by_label['slim check embed (Page, Draft)'] && false === $live_by_label['cs off caller (Code Snippets snippet, Inactive)']
+	&& false === $live_by_label['slim check hours (Text widget in Inactive widgets, not shown on the site)'],
+	'live on the site first, then the rest, each by label: ' . wp_json_encode( array_map( fn( $item ) => ( $item[3] ? 'live ' : 'not live ' ) . $item[0], $found ) )
+);
 
 // While Code Snippets is active, it runs its copies of the snippets first, so
 // a Slim copy that declares a function or class that already exists is
