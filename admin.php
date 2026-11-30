@@ -1702,7 +1702,7 @@ function slim_snippets_cs_section() {
 		<div class="notice notice-warning inline">
 			<?php if ( $embeds ) : ?>
 				<p><strong><?php esc_html_e( 'Replace these before you migrate', 'slim-snippets' ); ?></strong></p>
-				<p><?php esc_html_e( 'They use a Code Snippets shortcode, block, Elementor widget or function. Once the Code Snippets plugin is deactivated, a shortcode will show as plain text, a block or widget will show nothing, and a call to one of its functions will fail. Those not on the site now break only once they are published, activated or placed in a widget area the theme shows.', 'slim-snippets' ); ?></p>
+				<p><?php esc_html_e( 'They use a Code Snippets shortcode, block, Elementor widget or function. Once the Code Snippets plugin is deactivated, a shortcode will show as plain text, a block or widget will show nothing, and a call to one of its functions will fail. Those not on the site now will break only once they are published, activated or placed in a widget area the theme shows.', 'slim-snippets' ); ?></p>
 				<?php
 				list( $live, $later ) = slim_snippets_cs_embed_lines( $embeds );
 				slim_snippets_print_lists(
