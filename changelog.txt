@@ -2,6 +2,9 @@
 
 Every release, newest first. `readme.txt` lists only the current release.
 
+= 1.4.2 | 2026-12-02 =
+* Updated the readme to use the current Add Plugin menu name, list the Settings screen, and explain which active snippets the migration copies inactive.
+
 = 1.4.1 | 2026-11-30 =
 * Added accessibility improvements.
 

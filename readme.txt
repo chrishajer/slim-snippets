@@ -4,7 +4,7 @@ Tags: snippets, code, php, css, javascript
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.1
+Stable tag: 1.4.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -28,7 +28,8 @@ Slim Snippets keeps the parts of a snippets plugin that matter day to day and le
 * **Search** across the name, code, description, and tags.
 * **Revisions** of the code, title, and description.
 * **Import and export as JSON** in the same format as Code Snippets, so you can move snippets between the two plugins in either direction. Import several files at once, and choose whether the snippets arrive inactive (the default), keep the status from the file, or are all activated.
-* **Migrate from Code Snippets** on the same site with one click: review and choose what will be copied, then Slim Snippets copies the selected snippets, deactivates the Code Snippets plugin, and activates the copies of its active snippets.
+* **Migrate from Code Snippets** on the same site with one click: review and choose what will be copied, then Slim Snippets copies the selected snippets, deactivates the Code Snippets plugin, and activates the copies of its active snippets, except the ones the FAQ lists as copied inactive. The migration page also lists what uses Code Snippets shortcodes, blocks, widgets, or functions, so you can replace it first.
+* **Clean up.** An option on Snippets > Settings deletes all snippets and tags when the plugin is deleted. It is off by default, so deleting the plugin keeps your snippets.
 * **Updates from GitHub.** New releases show on the Plugins and Updates screens like other plugin updates, and auto-updates can be turned on.
 
 No custom database tables. Snippets are stored as a private post type, so the list, trash, search, sorting, and revisions are WordPress's own screens.
@@ -40,7 +41,7 @@ If `wp-config.php` sets `DISALLOW_UNFILTERED_HTML` to true, nobody can manage sn
 == Installation ==
 
 1. Download `slim-snippets.zip` from the latest release on GitHub.
-2. In WordPress, go to Plugins > Add New > Upload Plugin, choose the zip, and activate the plugin.
+2. In WordPress, go to Plugins > Add Plugin > Upload Plugin, choose the zip, and activate the plugin.
 3. Go to Snippets > Add Snippet.
 
 == Frequently Asked Questions ==
@@ -104,7 +105,7 @@ Thank you to the Code Snippets authors.
 
 == Changelog ==
 
-= 1.4.1 | 2026-11-30 =
-* Added accessibility improvements.
+= 1.4.2 | 2026-12-02 =
+* Updated the readme to use the current Add Plugin menu name, list the Settings screen, and explain which active snippets the migration copies inactive.
 
 Older versions are listed in `changelog.txt`.
