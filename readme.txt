@@ -4,7 +4,7 @@ Tags: snippets, code, php, css, javascript
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.2
+Stable tag: 1.4.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -52,9 +52,9 @@ If the Code Snippets plugin is active on the same site, Slim Snippets can migrat
 
 1. Go to Snippets > Import / Export. While the Code Snippets plugin is active, Migrate from Code Snippets is the first section.
 2. Review the lists of active, inactive, and trashed snippets and what will happen to each. Every snippet that can be migrated is selected; clear the ones you do not want.
-3. Click the Migrate button. Slim Snippets copies the selected snippets, deactivates the Code Snippets plugin, and activates the copies of the snippets that were active in Code Snippets.
+3. Click Migrate Selected Snippets and Deactivate Code Snippets. Slim Snippets copies the selected snippets, deactivates the Code Snippets plugin, and activates the copies of the snippets that were active in Code Snippets, except those listed below.
 
-Trashed snippets and snippets with scopes that Slim Snippets does not support (shortcodes and HTML content) are not migrated. A snippet that is already in Slim Snippets (same name and code) is not copied again; if that copy is inactive and the snippet is active in Code Snippets, the copy is activated. Run-once snippets are copied inactive, and so are CSS and JavaScript snippets from the free Code Snippets plugin, which does not run them. Snippets that use a Code Snippets condition are copied (and imported) inactive, because Slim Snippets has no conditions; add that condition to the snippet before activation. The migration page also lists what uses a Code Snippets shortcode, block, Elementor widget, or function, so you can replace it first: once Code Snippets is deactivated, a shortcode will show as plain text, a block or widget will show nothing, and a call to one of its functions will fail. It searches the content and custom fields of posts, pages, and other post types (page builders included), widgets, and snippet code, but not theme or plugin files or settings, so check those too.
+Trashed snippets and snippets with scopes that Slim Snippets does not support (shortcodes, HTML content, and conditions) are not migrated. A snippet that is already in Slim Snippets (same name and code) is not copied again; if that copy is inactive and the snippet is active in Code Snippets, the copy is activated. Run-once snippets are copied inactive, and so are CSS and JavaScript snippets from the free Code Snippets plugin, which does not run them. Snippets that use a Code Snippets condition are copied (and imported) inactive, because Slim Snippets has no conditions; add that condition to the snippet before activation. The migration page also lists what uses a Code Snippets shortcode, block, Elementor widget, or function, so you can replace it first: once Code Snippets is deactivated, a shortcode will show as plain text, a block or widget will show nothing, and a call to one of its functions will fail. It searches the content and custom fields of posts, pages, and other post types (page builders included), widgets, and snippet code, but not theme or plugin files or settings, so check those too.
 
 A copy with a syntax error, or one that declares a function or class that already exists, stays inactive and is named in the notice. The Code Snippets plugin and its snippets are not changed or deleted. To switch back, deactivate Slim Snippets first, then reactivate Code Snippets. If the Code Snippets plugin is network-activated on multisite, it is not deactivated and every snippet is copied inactive.
 
@@ -66,7 +66,7 @@ To move snippets from Code Snippets on another site, export them there and impor
 
 If the Code Snippets plugin is already active on this site, use the migration above instead. While it is active, every imported snippet is left inactive: Code Snippets is still running the originals, so an active copy would run twice, or cause a fatal error if it declares a function or class.
 
-Run-once snippets are always imported inactive, and snippets with unsupported scopes (shortcodes and HTML content) are skipped.
+Run-once snippets are always imported inactive, and snippets with unsupported scopes (shortcodes, HTML content, and conditions) are skipped.
 
 Code Snippets stores descriptions as HTML. On import they become plain text: paragraphs and line breaks are kept, list items become "- " lines, and links keep their URL in parentheses. The conversion is one way: if you export snippets back to Code Snippets, their descriptions stay plain text.
 
@@ -105,7 +105,7 @@ Thank you to the Code Snippets authors.
 
 == Changelog ==
 
-= 1.4.2 | 2026-12-02 =
-* Updated the readme to use the current Add Plugin menu name, list the Settings screen, and explain which active snippets the migration copies inactive.
+= 1.4.3 | 2026-12-02 =
+* Updated the readme to name the migration button and to list conditions among the snippets that are not migrated.
 
 Older versions are listed in `changelog.txt`.

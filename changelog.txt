@@ -2,6 +2,9 @@
 
 Every release, newest first. `readme.txt` lists only the current release.
 
+= 1.4.3 | 2026-12-02 =
+* Updated the readme to name the migration button and to list conditions among the snippets that are not migrated.
+
 = 1.4.2 | 2026-12-02 =
 * Updated the readme to use the current Add Plugin menu name, list the Settings screen, and explain which active snippets the migration copies inactive.
 
