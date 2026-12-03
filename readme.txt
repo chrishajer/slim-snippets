@@ -23,6 +23,7 @@ Slim Snippets keeps the parts of a snippets plugin that matter day to day and le
 * **Safe mode.** Stop all snippets with `define( 'SLIM_SNIPPETS_SAFE_MODE', true );` in `wp-config.php`, or stop them for your own requests only by adding `?slim-snippets-safe-mode=1` to any URL while logged in as a user who can manage snippets.
 * **Fast.** Active snippets are stored in one autoloaded option, so running them adds no database queries.
 * **Title, code, description, and tags** for each snippet.
+* **Status switch** on the snippets list: click it to activate or deactivate a snippet. Run-once snippets get a Run Once button instead.
 * **List views:** All, Active, Inactive, Recently Active (snippets deactivated in the last 7 days), and Trash.
 * **Sorting** by name, created date, modified date, ID, or priority, ascending or descending.
 * **Search** across the name, code, description, and tags.
