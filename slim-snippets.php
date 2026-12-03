@@ -457,7 +457,7 @@ function slim_snippets_redeclared( $code, $id = 0 ) {
 		$exists = $exists ? $exists : ( isset( $taken[ $key ] ) ? $label : '' );
 	}
 	/* translators: %s: for example "function my_helper()" or "class My_Class" */
-	return $exists ? sprintf( __( 'Cannot redeclare %s: it already exists in another snippet, a plugin, or the theme', 'slim-snippets' ), $exists ) : '';
+	return $exists ? sprintf( __( 'Cannot redeclare %s: it already exists in another snippet, a plugin, or the theme. Rename it, or wrap it in a function_exists() or class_exists() check.', 'slim-snippets' ), $exists ) : '';
 }
 
 /**

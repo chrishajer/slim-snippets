@@ -783,4 +783,8 @@ $check(
 	'HTML snippets print as is; CSS/JS starting with a tag stay inactive; free HTML copied active: ' . wp_json_encode( array( $html_state, $tagged_states, $html_plan[0]['result'] ) )
 );
 
+// 32. The redeclare error says how to fix it.
+$hint = slim_snippets_redeclared( 'function wp_die() {}' );
+$check( false !== strpos( $hint, 'Cannot redeclare function wp_die()' ) && false !== strpos( $hint, 'function_exists()' ), "redeclare error has a fix ($hint)" );
+
 echo $slim_fail ? "\n$slim_fail FAILED\n" : "\nALL PASSED\n";
