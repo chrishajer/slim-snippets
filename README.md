@@ -1,27 +1,24 @@
 # Slim Snippets
 
-Run PHP, CSS, and JavaScript snippets without editing `functions.php`. Lightweight and fast, with no cloud services, upsells, or tracking.
+Run PHP, CSS, JavaScript, and HTML snippets without editing `functions.php`. Lightweight and fast, with no cloud services, upsells, or tracking.
 
-Slim Snippets keeps the parts of a snippets plugin that matter day to day and leaves the rest out.
+Slim Snippets keeps the parts of a snippets plugin that matter and leaves out the rest.
 
 - **PHP snippets** that run everywhere, only in the admin, only on the front end, or once.
 - **CSS, JavaScript, and HTML snippets.** CSS is added to the front-end or admin head. JavaScript is added to the front-end head or footer. HTML, such as a tracking code with its `<script>` tags, is added as it is to the front-end head, just after the opening `<body>` tag (if the theme supports it), or the footer.
-- **Priority.** Lower numbers run first.
 - **Syntax-highlighting editor** (the CodeMirror editor built into WordPress). The mode follows the snippet's scope. For CSS and JavaScript, the editor shows the `<style>` or `<script>` tags that Slim Snippets adds around the code. Press Ctrl+S (Command+S on a Mac) in the editor to save.
 - **Activation checks.** PHP is syntax-checked and test-run before it is activated. If it throws an error, dies with a fatal error, or declares a function or class that already exists, it stays inactive and the error is shown. CSS or JavaScript that starts with an HTML tag, such as `<script>`, also stays inactive, because Slim Snippets adds that tag itself.
-- **Errors after activation.** If an active snippet throws an error on a later page load, the error is recorded and shown on the snippet. The snippet stays active, so a visitor cannot switch it off by making it fail.
+- **Errors after activation.** If an active snippet throws an error on a later page load, the error is recorded and shown on the snippet.
 - **Safe mode.** Stop all snippets with `define( 'SLIM_SNIPPETS_SAFE_MODE', true );` in `wp-config.php`, or stop them for your own requests only by adding `?slim-snippets-safe-mode=1` to any URL while logged in as a user who can manage snippets.
 - **Fast.** Active snippets are stored in one autoloaded option, so running them adds no database queries.
-- **Title, code, description, and tags** for each snippet. A snippet saved without a title gets the title "Snippet" plus its ID, such as "Snippet 12".
+- **Title, code, description, and tags** for each snippet.
 - **Status toggle** on the snippets list: click it to activate or deactivate a snippet. Run-once snippets get a Run Once button instead.
 - **List views:** All, Active, Inactive, Recently Active (snippets deactivated in the last 7 days), and Trash.
-- **Sorting** by name, created date, modified date, ID, or priority, ascending or descending.
-- **Search** across the name, code, description, and tags.
-- **Revisions** of the code, title, and description.
+- Sorting, search, and revisions, using WordPress functionality.
 - **Import and export as JSON** in the same format as Code Snippets, so you can move PHP, CSS, JavaScript, and HTML snippets between the two plugins in either direction. Import several files at once, and choose whether the snippets arrive inactive (the default), keep the status from the file, or are all activated.
-- **Migrate from Code Snippets** on the same site with one click: review and choose what will be copied, then Slim Snippets copies the selected snippets, deactivates the Code Snippets plugin, and activates the copies of its active snippets, except the ones the [FAQ](readme.txt) lists as copied inactive. The migration page also lists what uses Code Snippets shortcodes, blocks, widgets, or functions, so you can replace it first.
-- **Clean up.** An option on Snippets > Settings deletes all snippets and tags when the plugin is deleted. It is off by default, so deleting the plugin keeps your snippets.
-- **Updates from GitHub.** New releases show on the Plugins and Updates screens like other plugin updates, and auto-updates can be turned on.
+- **Migrate from Code Snippets** on the same site with one click: review and choose what will be copied, then Slim Snippets copies the selected snippets, deactivates the Code Snippets plugin, and activates the copies of its active snippets, except the ones the [FAQ](readme.txt) lists as copied inactive. The migration page also lists where Code Snippets shortcodes, blocks, widgets, or functions are used, so you can replace them first.
+- **Clean up.** By default, deleting the plugin keeps your snippets. An option on Snippets > Settings deletes all snippets and tags when the plugin is deleted.
+- **Updates from GitHub.** New releases update like any other plugin: from the Plugins or Updates screen, or automatically with auto-updates turned on.
 
 No custom database tables. Snippets are stored as a private post type, so the list, trash, search, sorting, and revisions are WordPress's own screens.
 
@@ -33,7 +30,7 @@ If `wp-config.php` sets `DISALLOW_UNFILTERED_HTML` to true, nobody can manage sn
 
 1. Download `slim-snippets.zip` from the [latest release](https://github.com/chrishajer/slim-snippets/releases/latest) on GitHub.
 2. In WordPress, go to Plugins > Add Plugin > Upload Plugin, choose the zip, and activate the plugin.
-3. Go to Snippets > Add Snippet.
+3. Go to Snippets > Add Snippet to add your first snippet, or to Snippets > Import / Export to migrate your snippets from the Code Snippets plugin.
 
 ## Updates
 
