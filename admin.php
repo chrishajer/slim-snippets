@@ -239,7 +239,7 @@ add_action(
 		<div id="slim-snippets-editor">
 			<p><label for="slim-snippets-code" id="slim-snippets-code-label"><strong><?php esc_html_e( 'Code', 'slim-snippets' ); ?></strong></label></p>
 			<?php // Shown by the code editor script: the plain textarea needs no keyboard help. ?>
-			<p id="slim-snippets-code-help" class="description" hidden><?php esc_html_e( 'In the code editor, the Tab key enters a tab character. To move out of the editor, press the Esc key and then the Tab key.', 'slim-snippets' ); ?></p>
+			<p id="slim-snippets-code-help" class="description" hidden><?php esc_html_e( 'In the code editor, the Tab key enters a tab character. To move out of the editor, press the Esc key and then the Tab key. To save, press Ctrl+S (Command+S on a Mac).', 'slim-snippets' ); ?></p>
 			<textarea id="slim-snippets-code" name="content" class="widefat code" rows="20" spellcheck="false"><?php echo esc_textarea( $code ); ?></textarea>
 			<p><label for="slim-snippets-desc"><strong><?php esc_html_e( 'Description', 'slim-snippets' ); ?></strong></label></p>
 			<textarea id="slim-snippets-desc" name="excerpt" class="widefat" rows="7"><?php echo esc_textarea( $desc ); ?></textarea>
@@ -402,6 +402,9 @@ add_action(
 						"aria-describedby": "slim-snippets-code-help" + ( $( "#slim-snippets-error" ).length ? " slim-snippets-error" : "" )
 					} );
 					$( "#slim-snippets-code-label" ).on( "click", function () { editor.focus(); } );
+					// Ctrl+S or Cmd+S in the editor clicks Save instead of opening the browser\'s Save Page dialog.
+					var save = function () { $( "#submitdiv button[value=save]" ).trigger( "click" ); };
+					editor.addKeyMap( { "Ctrl-S": save, "Cmd-S": save } );
 					var labels = %2$s;
 					var scope = $( "#slim-snippets-scope" );
 					function sync() {
