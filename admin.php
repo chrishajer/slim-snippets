@@ -73,6 +73,17 @@ function slim_snippets_notice( $type, $message, $detail = '', $items = array() )
 }
 
 /**
+ * A snippet's name for notices, or its ID when it has no name.
+ *
+ * @param int $id Snippet ID.
+ * @return string
+ */
+function slim_snippets_name( $id ) {
+	$name = get_post_field( 'post_title', $id );
+	return '' === $name ? '#' . $id : $name;
+}
+
+/**
  * Turn an activation result into notices.
  *
  * @param int   $id     Snippet ID.
@@ -81,8 +92,7 @@ function slim_snippets_notice( $type, $message, $detail = '', $items = array() )
  */
 function slim_snippets_report( $id, $result ) {
 	list( $state, $text ) = $result;
-	$name                 = get_post_field( 'post_title', $id );
-	$name                 = '' === $name ? '#' . $id : $name;
+	$name                 = slim_snippets_name( $id );
 
 	if ( 'error' === $state ) {
 		/* translators: 1: snippet name, 2: error message */
@@ -224,7 +234,9 @@ add_action(
 		$desc = $raw->post_excerpt;
 		?>
 		<div id="slim-snippets-editor">
-			<p><label for="slim-snippets-code"><strong><?php esc_html_e( 'Code', 'slim-snippets' ); ?></strong></label></p>
+			<p><label for="slim-snippets-code" id="slim-snippets-code-label"><strong><?php esc_html_e( 'Code', 'slim-snippets' ); ?></strong></label></p>
+			<?php // Shown by the code editor script: the plain textarea needs no keyboard help. ?>
+			<p id="slim-snippets-code-help" class="description" hidden><?php esc_html_e( 'In the code editor, the Tab key enters a tab character. To move out of the editor, press the Esc key and then the Tab key.', 'slim-snippets' ); ?></p>
 			<textarea id="slim-snippets-code" name="content" class="widefat code" rows="20" spellcheck="false"><?php echo esc_textarea( $code ); ?></textarea>
 			<p><label for="slim-snippets-desc"><strong><?php esc_html_e( 'Description', 'slim-snippets' ); ?></strong></label></p>
 			<textarea id="slim-snippets-desc" name="excerpt" class="widefat" rows="7"><?php echo esc_textarea( $desc ); ?></textarea>
@@ -257,15 +269,15 @@ function slim_snippets_box( $post ) {
 	</p>
 	<p>
 		<label for="slim-snippets-priority"><strong><?php esc_html_e( 'Priority', 'slim-snippets' ); ?></strong></label><br>
-		<input type="number" id="slim-snippets-priority" name="menu_order" value="<?php echo esc_attr( $priority ); ?>" min="0" step="1" class="small-text">
-		<span class="description"><?php esc_html_e( 'Lower runs sooner.', 'slim-snippets' ); ?></span>
+		<input type="number" id="slim-snippets-priority" name="menu_order" value="<?php echo esc_attr( $priority ); ?>" min="0" step="1" class="small-text" aria-describedby="slim-snippets-priority-desc">
+		<span class="description" id="slim-snippets-priority-desc"><?php esc_html_e( 'Lower runs sooner.', 'slim-snippets' ); ?></span>
 	</p>
 	<p>
 		<?php esc_html_e( 'Status:', 'slim-snippets' ); ?>
 		<strong><?php echo $active ? esc_html__( 'Active', 'slim-snippets' ) : esc_html__( 'Inactive', 'slim-snippets' ); ?></strong>
 	</p>
 	<?php if ( $error ) : ?>
-		<div class="notice notice-error inline"><p><?php echo esc_html( $error ); ?></p></div>
+		<div class="notice notice-error inline" id="slim-snippets-error"><p><?php echo esc_html( $error ); ?></p></div>
 	<?php endif; ?>
 	<p>
 		<button type="submit" name="slim_snippets_action" value="save" class="button"><?php esc_html_e( 'Save', 'slim-snippets' ); ?></button>
@@ -372,7 +384,21 @@ add_action(
 			sprintf(
 				'jQuery( function ( $ ) {
 					var modes = { "site-css": "css", "admin-css": "css", "site-head-js": "javascript", "site-footer-js": "javascript" };
-					var editor = wp.codeEditor.initialize( "slim-snippets-code", %1$s ).codemirror;
+					var settings = %1$s;
+					// Esc then Tab (or Shift+Tab) leaves the editor. Core\'s defaults do nothing,
+					// which would trap keyboard users inside it.
+					settings.onTabNext = function () { $( "#slim-snippets-desc" ).trigger( "focus" ); };
+					settings.onTabPrevious = function () { $( "#title" ).trigger( "focus" ); };
+					var editor = wp.codeEditor.initialize( "slim-snippets-code", settings ).codemirror;
+					// Name and describe the editor for screen readers, as core\'s file editors do.
+					$( "#slim-snippets-code-help" ).prop( "hidden", false );
+					$( editor.display.lineDiv ).attr( {
+						role: "textbox",
+						"aria-multiline": "true",
+						"aria-labelledby": "slim-snippets-code-label",
+						"aria-describedby": "slim-snippets-code-help" + ( $( "#slim-snippets-error" ).length ? " slim-snippets-error" : "" )
+					} );
+					$( "#slim-snippets-code-label" ).on( "click", function () { editor.focus(); } );
 					var labels = %2$s;
 					var scope = $( "#slim-snippets-scope" );
 					function sync() {
@@ -386,7 +412,7 @@ add_action(
 				wp_json_encode( array( __( 'Save & Activate', 'slim-snippets' ), __( 'Save & Run Once', 'slim-snippets' ) ) )
 			)
 		);
-		wp_add_inline_style( 'code-editor', '#slim-snippets-editor{margin-top:1em}#slim-snippets-editor .CodeMirror{height:60vh;min-height:300px;border:1px solid #c3c4c7}' );
+		wp_add_inline_style( 'code-editor', '#slim-snippets-editor{margin-top:1em}#slim-snippets-editor .CodeMirror{height:60vh;min-height:300px;border:1px solid #c3c4c7}#slim-snippets-editor .CodeMirror-focused{border-color:#2271b1;box-shadow:0 0 0 1px #2271b1;outline:2px solid transparent}' );
 	}
 );
 
@@ -569,6 +595,12 @@ add_action(
 
 		// Status toggle: grey when inactive, blue when active, red after an error.
 		wp_add_inline_style( 'wp-admin', '.column-slim_status{width:8em}.slim-toggle{display:inline-flex;align-items:center;gap:6px;color:#50575e;text-decoration:none}.slim-toggle.is-on{color:#1d2327}.slim-toggle-track{position:relative;flex:none;width:28px;height:16px;border-radius:8px;background:#8c8f94}.slim-toggle-track::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff}.is-on .slim-toggle-track{background:#2271b1}.is-on .slim-toggle-track::after{left:14px}.has-error .slim-toggle-track{background:#d63638}.slim-toggle:hover .slim-toggle-track{filter:brightness(.85)}' );
+
+		// High Contrast mode would paint the track and knob in the page color; draw them in system colors.
+		wp_add_inline_style( 'wp-admin', '@media (forced-colors:active){.slim-toggle-track{forced-color-adjust:none;background:Canvas;outline:1px solid CanvasText}.slim-toggle-track::after{background:CanvasText}.is-on .slim-toggle-track{background:Highlight;outline-color:Highlight}.is-on .slim-toggle-track::after{background:HighlightText}}' );
+
+		// On small screens core labels each cell with its column name, placed for cells after Name only; the toggle already says Active or Inactive.
+		wp_add_inline_style( 'wp-admin', '@media screen and (max-width:782px){#the-list td.column-slim_status::before{content:none}}' );
 	}
 );
 
@@ -785,7 +817,12 @@ add_filter(
 		}
 
 		// Activate and Deactivate are the toggle in the Status column.
-		$export = sprintf( '<a href="%s">%s</a>', esc_url( slim_snippets_action_url( 'export', $post->ID ) ), esc_html__( 'Export', 'slim-snippets' ) );
+		$export = sprintf(
+			'<a href="%s">%s<span class="screen-reader-text"> "%s"</span></a>',
+			esc_url( slim_snippets_action_url( 'export', $post->ID ) ),
+			esc_html__( 'Export', 'slim-snippets' ),
+			esc_html( slim_snippets_name( $post->ID ) )
+		);
 
 		return array( 'slim_export' => $export ) + $actions;
 	},
@@ -862,27 +899,38 @@ function slim_snippets_do_action( $action, $ids ) {
 			slim_snippets_download( $ids );
 			break;
 
+		// One snippet is named in the notice, so a screen reader user hears which one changed.
 		case 'slim_snippets_activate':
-			$done = 0;
+			$done = array();
 			foreach ( $ids as $id ) {
-				$done += (int) slim_snippets_report( $id, slim_snippets_activate( $id ) );
+				if ( slim_snippets_report( $id, slim_snippets_activate( $id ) ) ) {
+					$done[] = $id;
+				}
 			}
-			if ( $done ) {
+			if ( 1 === count( $done ) ) {
+				/* translators: %s: snippet name */
+				slim_snippets_notice( 'success', sprintf( __( '"%s" is now active.', 'slim-snippets' ), slim_snippets_name( $done[0] ) ) );
+			} elseif ( $done ) {
 				/* translators: %d: number of snippets */
-				slim_snippets_notice( 'success', sprintf( _n( '%d snippet activated.', '%d snippets activated.', $done, 'slim-snippets' ), $done ) );
+				slim_snippets_notice( 'success', sprintf( _n( '%d snippet activated.', '%d snippets activated.', count( $done ), 'slim-snippets' ), count( $done ) ) );
 			}
 			break;
 
 		case 'slim_snippets_deactivate':
-			$done = 0;
+			$done = array();
 			foreach ( $ids as $id ) {
 				if ( 'publish' === get_post_status( $id ) && 'slim_snippet' === get_post_type( $id ) ) {
 					slim_snippets_set_status( $id, 'draft' );
-					++$done;
+					$done[] = $id;
 				}
 			}
-			/* translators: %d: number of snippets */
-			slim_snippets_notice( 'success', sprintf( _n( '%d snippet deactivated.', '%d snippets deactivated.', $done, 'slim-snippets' ), $done ) );
+			if ( 1 === count( $done ) ) {
+				/* translators: %s: snippet name */
+				slim_snippets_notice( 'success', sprintf( __( '"%s" is now inactive.', 'slim-snippets' ), slim_snippets_name( $done[0] ) ) );
+			} else {
+				/* translators: %d: number of snippets */
+				slim_snippets_notice( 'success', sprintf( _n( '%d snippet deactivated.', '%d snippets deactivated.', count( $done ), 'slim-snippets' ), count( $done ) ) );
+			}
 			break;
 	}
 }
@@ -1175,8 +1223,8 @@ function slim_snippets_settings_page() {
 				<tr>
 					<th scope="row"><?php esc_html_e( 'Clean up', 'slim-snippets' ); ?></th>
 					<td>
-						<label><input type="checkbox" name="slim_snippets_delete_data" value="1"<?php checked( (bool) get_option( 'slim_snippets_delete_data' ) ); ?>> <?php esc_html_e( 'Delete all snippets and tags when the plugin is deleted', 'slim-snippets' ); ?></label>
-						<p class="description">
+						<label><input type="checkbox" name="slim_snippets_delete_data" value="1"<?php checked( (bool) get_option( 'slim_snippets_delete_data' ) ); ?> aria-describedby="slim-snippets-delete-data-desc<?php echo is_multisite() ? ' slim-snippets-delete-data-site' : ''; ?>"> <?php esc_html_e( 'Delete all snippets and tags when the plugin is deleted', 'slim-snippets' ); ?></label>
+						<p class="description" id="slim-snippets-delete-data-desc">
 							<?php
 							echo wp_kses_post(
 								sprintf(
@@ -1188,7 +1236,7 @@ function slim_snippets_settings_page() {
 							?>
 						</p>
 						<?php if ( is_multisite() ) : ?>
-							<p class="description"><?php esc_html_e( 'This applies to this site only.', 'slim-snippets' ); ?></p>
+							<p class="description" id="slim-snippets-delete-data-site"><?php esc_html_e( 'This applies to this site only.', 'slim-snippets' ); ?></p>
 						<?php endif; ?>
 					</td>
 				</tr>
@@ -1222,11 +1270,13 @@ function slim_snippets_import_page() {
 			<style>
 				/* The whole input is the drop zone; the browse button looks like a WP .button. */
 				#slim-snippets-files{box-sizing:border-box;width:100%;max-width:600px;padding:48px 24px;border:2px dashed #c3c4c7;border-radius:4px;background:#fff;cursor:pointer}
-				#slim-snippets-files:hover,#slim-snippets-files:focus{border-color:#2271b1;outline:0}
+				#slim-snippets-files:hover,#slim-snippets-files:focus{border-color:#2271b1}
+				/* A transparent outline still shows in High Contrast mode, where border colors are replaced. */
+				#slim-snippets-files:focus{box-shadow:0 0 0 1px #2271b1;outline:2px solid transparent}
 				#slim-snippets-files::file-selector-button{margin-right:10px;padding:0 10px;min-height:30px;font-size:13px;line-height:2.15384615;color:#2271b1;background:#f6f7f7;border:1px solid #2271b1;border-radius:3px;cursor:pointer}
 				#slim-snippets-files::file-selector-button:hover{color:#0a4b78;background:#f0f0f1;border-color:#0a4b78}
 			</style>
-			<p><label for="slim-snippets-files" class="screen-reader-text"><?php esc_html_e( 'JSON files to import', 'slim-snippets' ); ?></label><input type="file" id="slim-snippets-files" name="slim_snippets_files[]" accept=".json,application/json" multiple required></p>
+			<p><label for="slim-snippets-files"><strong><?php esc_html_e( 'JSON files to import', 'slim-snippets' ); ?></strong></label><br><input type="file" id="slim-snippets-files" name="slim_snippets_files[]" accept=".json,application/json" multiple required></p>
 			<fieldset>
 				<legend><strong><?php esc_html_e( 'Status after import', 'slim-snippets' ); ?></strong></legend>
 				<?php
@@ -1272,7 +1322,7 @@ function slim_snippets_import_page() {
 
 		<h2 id="export"><?php esc_html_e( 'Export', 'slim-snippets' ); ?></h2>
 		<ul class="ul-disc">
-			<li><?php esc_html_e( 'To export one snippet, hover over it on the All Snippets screen and click Export under its name.', 'slim-snippets' ); ?></li>
+			<li><?php esc_html_e( 'To export one snippet, go to the All Snippets screen, hover over the snippet or tab to it, and click Export under its name.', 'slim-snippets' ); ?></li>
 			<li><?php esc_html_e( 'To export several snippets, select them on the All Snippets screen, choose Export from the Bulk actions menu, and click Apply.', 'slim-snippets' ); ?></li>
 			<li><?php esc_html_e( 'To export every snippet that is not in the Trash, click Export All Snippets below.', 'slim-snippets' ); ?></li>
 		</ul>
