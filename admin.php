@@ -500,7 +500,7 @@ add_action(
 );
 
 /**
- * Status column: a switch that activates or deactivates the snippet. It links
+ * Status column: an on/off toggle that activates or deactivates the snippet. It links
  * to the same admin-post action as the bulk actions, so activating still runs
  * every check. A run-once snippet never stays active, so it gets a Run Once
  * button instead.
@@ -528,7 +528,7 @@ function slim_snippets_status_cell( $post ) {
 	/* translators: %s: snippet name */
 	$action = $active ? __( 'Deactivate "%s"', 'slim-snippets' ) : __( 'Activate "%s"', 'slim-snippets' );
 	printf(
-		'<a class="slim-switch%s" href="%s"><span class="slim-switch-track" aria-hidden="true"></span>%s<span class="screen-reader-text">: %s</span></a>',
+		'<a class="slim-toggle%s" href="%s"><span class="slim-toggle-track" aria-hidden="true"></span>%s<span class="screen-reader-text">: %s</span></a>',
 		esc_attr( $class ),
 		esc_url( slim_snippets_action_url( $active ? 'deactivate' : 'activate', $post->ID ) ),
 		$active ? esc_html__( 'Active', 'slim-snippets' ) : esc_html__( 'Inactive', 'slim-snippets' ),
@@ -567,8 +567,8 @@ add_action(
 		// Grey "No description" in Extended view (core prints the excerpt as bare text, so style the cell).
 		wp_add_inline_style( 'wp-admin', '.table-view-excerpt .slim-snippets-no-desc .column-title{color:#646970;font-style:italic}.table-view-excerpt .slim-snippets-no-desc .column-title strong{color:#50575e}.table-view-excerpt .slim-snippets-no-desc .column-title :is(strong,.row-actions){font-style:normal}' );
 
-		// Status switch: grey when inactive, blue when active, red after an error.
-		wp_add_inline_style( 'wp-admin', '.column-slim_status{width:8em}.slim-switch{display:inline-flex;align-items:center;gap:6px;color:#50575e;text-decoration:none}.slim-switch.is-on{color:#1d2327}.slim-switch-track{position:relative;flex:none;width:28px;height:16px;border-radius:8px;background:#8c8f94}.slim-switch-track::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff}.is-on .slim-switch-track{background:#2271b1}.is-on .slim-switch-track::after{left:14px}.has-error .slim-switch-track{background:#d63638}.slim-switch:hover .slim-switch-track{filter:brightness(.85)}' );
+		// Status toggle: grey when inactive, blue when active, red after an error.
+		wp_add_inline_style( 'wp-admin', '.column-slim_status{width:8em}.slim-toggle{display:inline-flex;align-items:center;gap:6px;color:#50575e;text-decoration:none}.slim-toggle.is-on{color:#1d2327}.slim-toggle-track{position:relative;flex:none;width:28px;height:16px;border-radius:8px;background:#8c8f94}.slim-toggle-track::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff}.is-on .slim-toggle-track{background:#2271b1}.is-on .slim-toggle-track::after{left:14px}.has-error .slim-toggle-track{background:#d63638}.slim-toggle:hover .slim-toggle-track{filter:brightness(.85)}' );
 	}
 );
 
@@ -784,7 +784,7 @@ add_filter(
 			return $actions;
 		}
 
-		// Activate and Deactivate are the switch in the Status column.
+		// Activate and Deactivate are the toggle in the Status column.
 		$export = sprintf( '<a href="%s">%s</a>', esc_url( slim_snippets_action_url( 'export', $post->ID ) ), esc_html__( 'Export', 'slim-snippets' ) );
 
 		return array( 'slim_export' => $export ) + $actions;

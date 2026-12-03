@@ -3,7 +3,7 @@
 Every release, newest first. `readme.txt` lists only the current release.
 
 = 1.5.0 | 2026-12-03 =
-* Added a Status column to the snippets list with an on/off switch to activate or deactivate each snippet.
+* Added a Status column to the snippets list with an on/off toggle to activate or deactivate each snippet.
 * Removed the Activate and Deactivate links under each snippet name.
 
 = 1.4.3 | 2026-12-02 =
