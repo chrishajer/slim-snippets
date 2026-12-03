@@ -757,20 +757,30 @@ if ( $ms_live ) {
 	);
 }
 
-// 31. HTML snippets skip the PHP checks and print as is. Active HTML
-// snippets from the free Code Snippets plugin, which runs them, are copied
-// active.
+// 31. HTML snippets skip the PHP checks and print as is. CSS and JavaScript
+// that start with an HTML tag (after any HTML comments) stay inactive; a tag
+// later in the code is fine. Active HTML snippets from the free Code Snippets
+// plugin, which runs them, are copied active.
 $html_code     = "<!-- slim check -->\n<meta name=\"slim-check\" content=\"1\">";
 $html          = $make( $html_code, 'head-content' );
 $html_state    = slim_snippets_activate( $html )[0];
 ob_start();
 slim_snippets_print( $html, 'head-content', $html_code );
 $html_out      = ob_get_clean();
+$tagged        = array(
+	$make( "<!-- Google tag -->\n<script>void 0;</script>", 'site-head-js' ),
+	$make( '<style>body{}</style>', 'site-css' ),
+	$make( "void '<script src=\"x.js\"></script>';", 'site-footer-js' ),
+	$make( "<!-- note -->\nbody { color: inherit; }", 'admin-css' ),
+);
+$tagged_states = array_map( fn( $id ) => slim_snippets_activate( $id )[0], $tagged );
 $html_plan     = slim_snippets_cs_plan( array( array_merge( $cs_row( 'cs html', '<meta name="slim-check-cs">', 1 ), array( 'scope' => 'footer-content' ) ) ), false );
 $check(
 	'ok' === $html_state && "\n$html_code\n" === $html_out
+	&& array( 'error', 'error', 'ok', 'ok' ) === $tagged_states
+	&& 'draft' === get_post_status( $tagged[0] ) && false !== strpos( get_post_meta( $tagged[0], '_slim_snippets_error', true ), 'HTML scope' )
 	&& 'active' === $html_plan[0]['result'] && ! $html_plan[0]['free_asset'],
-	'HTML snippets print as is; free HTML copied active: ' . wp_json_encode( array( $html_state, $html_plan[0]['result'] ) )
+	'HTML snippets print as is; CSS/JS starting with a tag stay inactive; free HTML copied active: ' . wp_json_encode( array( $html_state, $tagged_states, $html_plan[0]['result'] ) )
 );
 
 echo $slim_fail ? "\n$slim_fail FAILED\n" : "\nALL PASSED\n";

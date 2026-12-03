@@ -510,11 +510,12 @@ function slim_snippets_activate( $id ) {
 		return array( 'ok', '' );
 	}
 
-	$scope = slim_snippets_scope( $id );
+	$scope   = slim_snippets_scope( $id );
+	$message = '';
+	$output  = '';
 	if ( slim_snippets_is_php( $scope ) ) {
 		$message = slim_snippets_lint( $post->post_content );
 		$message = $message ? $message : slim_snippets_redeclared( $post->post_content, $id );
-		$output  = '';
 		if ( ! $message ) {
 			static $shutdown = false;
 			if ( ! $shutdown ) {
@@ -526,16 +527,21 @@ function slim_snippets_activate( $id ) {
 			delete_option( 'slim_snippets_testing' );
 			$message = $error ? slim_snippets_describe( $error ) : '';
 		}
+	} elseif ( '-content' !== substr( $scope, -8 ) && preg_match( '/^\s*(?:<!--.*?-->\s*)*<[a-z]/is', $post->post_content ) ) {
+		// CSS or JavaScript pasted with its own tags (tracking codes come that
+		// way, often after an HTML comment). Printed inside the <style> or
+		// <script> tag added around it, it would never run, and nothing would say so.
+		$message = __( 'The code starts with an HTML tag, such as <script> or <style>. Remove the opening and closing tags, which Slim Snippets adds for CSS and JavaScript, or choose an HTML scope to add the code as it is.', 'slim-snippets' );
+	}
 
-		if ( $message ) {
-			update_post_meta( $id, '_slim_snippets_error', $message );
-			return array( 'error', $message );
-		}
-		delete_post_meta( $id, '_slim_snippets_error' );
+	if ( $message ) {
+		update_post_meta( $id, '_slim_snippets_error', $message );
+		return array( 'error', $message );
+	}
+	delete_post_meta( $id, '_slim_snippets_error' );
 
-		if ( 'single-use' === $scope ) {
-			return array( 'ran', $output );
-		}
+	if ( 'single-use' === $scope ) {
+		return array( 'ran', $output );
 	}
 
 	slim_snippets_set_status( $id, 'publish' );
