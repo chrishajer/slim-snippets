@@ -625,6 +625,35 @@ function slim_snippets_rebuild() {
 	update_option( 'slim_snippets_active', $active, true );
 }
 
+/**
+ * Title given to a snippet saved without one.
+ *
+ * @param int $id Snippet ID.
+ * @return string For example "Snippet 12".
+ */
+function slim_snippets_default_title( $id ) {
+	/* translators: %d: snippet ID */
+	return sprintf( __( 'Snippet %d', 'slim-snippets' ), $id );
+}
+
+// A snippet saved without a title (edit screen, WP-CLI, import, migration)
+// is named after its ID, so lists and notices can tell it apart. The ID is
+// only known after the insert, so the title is set here, before the edit
+// screen's activation notices (priority 10) name the snippet.
+add_action(
+	'save_post_slim_snippet',
+	function ( $id, $post ) {
+		global $wpdb;
+		if ( '' !== trim( $post->post_title ) || 'auto-draft' === $post->post_status ) {
+			return;
+		}
+		$wpdb->update( $wpdb->posts, array( 'post_title' => slim_snippets_default_title( $id ) ), array( 'ID' => $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Avoids a second save and its hooks; cache cleared below.
+		clean_post_cache( $id );
+	},
+	5,
+	2
+);
+
 add_filter( 'wp_insert_post_data', 'slim_snippets_insert_data', 10, 3 );
 
 /**

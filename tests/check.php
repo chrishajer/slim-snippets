@@ -787,4 +787,23 @@ $check(
 $hint = slim_snippets_redeclared( 'function wp_die() {}' );
 $check( false !== strpos( $hint, 'Cannot redeclare function wp_die()' ) && false !== strpos( $hint, 'function_exists()' ), "redeclare error has a fix ($hint)" );
 
+// 33. A snippet saved without a title is named "Snippet <ID>" (new, updated,
+// or imported); a title is kept. Migration still sees an auto-named snippet
+// as the copy of an untitled Code Snippets snippet with the same code.
+$untitled = $make( '// slim check untitled', 'global', array( 'post_title' => '' ) );
+$titled   = $make( '// slim check titled' );
+wp_update_post( array( 'ID' => $titled, 'post_title' => '' ) );
+$kept     = $make( '// slim check kept' );
+wp_update_post( array( 'ID' => $kept, 'post_content' => '// slim check kept 2' ) );
+slim_snippets_import_snippet( array( 'name' => '', 'code' => '// slim check imported untitled', 'scope' => 'global' ) );
+$imported    = $latest();
+$slim_made[] = $imported;
+$named_plan  = slim_snippets_cs_plan( array( $cs_row( '', '// slim check untitled', 0 ) ) );
+$titles      = array_map( 'get_the_title', array( $untitled, $titled, $kept, $imported ) );
+$check(
+	array( "Snippet $untitled", "Snippet $titled", 'slim check', "Snippet $imported" ) === $titles
+	&& 'skip' === $named_plan[0]['result'],
+	'untitled snippets named after their ID; migration matches them: ' . wp_json_encode( array( $titles, $named_plan[0]['result'], $named_plan[0]['note'] ) )
+);
+
 echo $slim_fail ? "\n$slim_fail FAILED\n" : "\nALL PASSED\n";

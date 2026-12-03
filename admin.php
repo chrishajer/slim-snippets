@@ -76,14 +76,15 @@ function slim_snippets_notice( $type, $message, $detail = '', $items = array() )
 }
 
 /**
- * A snippet's name for notices, or its ID when it has no name.
+ * A snippet's name for notices. A snippet saved before untitled snippets got
+ * a title has none, so it gets the same title here.
  *
  * @param int $id Snippet ID.
  * @return string
  */
 function slim_snippets_name( $id ) {
 	$name = get_post_field( 'post_title', $id );
-	return '' === $name ? '#' . $id : $name;
+	return '' === $name ? slim_snippets_default_title( $id ) : $name;
 }
 
 /**
@@ -147,7 +148,7 @@ function slim_snippets_admin_notices() {
 			update_post_meta( $id, '_slim_snippets_error', __( 'Fatal error while activating; left inactive. See the PHP error log.', 'slim-snippets' ) );
 		}
 		/* translators: %s: snippet name */
-		slim_snippets_notice( 'error', sprintf( __( '"%s" caused a fatal error while activating and was left inactive.', 'slim-snippets' ), get_post_field( 'post_title', $id ) ), get_post_meta( $id, '_slim_snippets_error', true ) );
+		slim_snippets_notice( 'error', sprintf( __( '"%s" caused a fatal error while activating and was left inactive.', 'slim-snippets' ), slim_snippets_name( $id ) ), get_post_meta( $id, '_slim_snippets_error', true ) );
 	}
 
 	$key     = 'slim_snippets_notices_' . get_current_user_id();
@@ -562,7 +563,7 @@ function slim_snippets_status_cell( $post ) {
 	if ( 'trash' === $post->post_status ) {
 		return;
 	}
-	$name   = '' === $post->post_title ? '#' . $post->ID : $post->post_title;
+	$name   = slim_snippets_name( $post->ID );
 	$active = 'publish' === $post->post_status;
 
 	if ( ! $active && 'single-use' === slim_snippets_scope( $post->ID ) ) {
@@ -1170,7 +1171,7 @@ function slim_snippets_import_files( $files, $status, $activate = true ) {
 			$wanted = $activate && ! $cond && ( 'active' === $status || ( 'keep' === $status && ! empty( $snippet['active'] ) ) );
 			if ( $cond ) {
 				/* translators: %s: snippet name */
-				$notes[] = sprintf( __( '"%s": inactive, because it used a Code Snippets condition', 'slim-snippets' ), get_the_title( $id ) );
+				$notes[] = sprintf( __( '"%s": inactive, because it used a Code Snippets condition', 'slim-snippets' ), slim_snippets_name( $id ) );
 			}
 			if ( $wanted && 'single-use' !== slim_snippets_scope( $id ) ) {
 				$queue[] = $id;
@@ -1188,7 +1189,7 @@ function slim_snippets_import_files( $files, $status, $activate = true ) {
 		} else {
 			++$counts['failed']; // Imported, but left inactive.
 			/* translators: 1: snippet name, 2: error message */
-			$notes[] = sprintf( __( '"%1$s" left inactive: %2$s', 'slim-snippets' ), get_the_title( $id ), $text );
+			$notes[] = sprintf( __( '"%1$s" left inactive: %2$s', 'slim-snippets' ), slim_snippets_name( $id ), $text );
 		}
 	}
 	return array( $counts, array_filter( $notes ) );
@@ -1465,6 +1466,11 @@ function slim_snippets_cs_plan( $rows = null, $pro = null ) {
 	$key_of = fn( $name, $code ) => $name . "\0" . trim( str_replace( array( "\r\n", "\r" ), "\n", $code ) );
 	foreach ( $posts as $post ) {
 		$have[ $key_of( $post->post_title, $post->post_content ) ] = $post;
+		// An untitled snippet was saved as "Snippet <ID>": it is still a copy of
+		// an untitled Code Snippets snippet with the same code.
+		if ( slim_snippets_default_title( $post->ID ) === $post->post_title ) {
+			$have[ $key_of( '', $post->post_content ) ] = $post;
+		}
 	}
 	// A network-active Code Snippets is not deactivated here, so nothing may be activated.
 	$can_activate = ! defined( 'CODE_SNIPPETS_FILE' ) || ! is_plugin_active_for_network( plugin_basename( CODE_SNIPPETS_FILE ) );
@@ -2001,7 +2007,7 @@ add_action(
 			} else {
 				++$counts['inactive'];
 				if ( $item['conditional'] ) {
-					$conds[] = array( '"' . get_the_title( $id ) . '"', (string) get_edit_post_link( $id, 'raw' ) );
+					$conds[] = array( '"' . slim_snippets_name( $id ) . '"', (string) get_edit_post_link( $id, 'raw' ) );
 				}
 			}
 		}
@@ -2013,7 +2019,7 @@ add_action(
 			update_post_meta( $id, '_slim_snippets_error', $error );
 			++$counts['failed']; // Copied, but left inactive.
 			/* translators: 1: snippet name, 2: error message */
-			$failed[] = array( sprintf( __( '"%1$s": %2$s', 'slim-snippets' ), get_the_title( $id ), $error ), (string) get_edit_post_link( $id, 'raw' ) );
+			$failed[] = array( sprintf( __( '"%1$s": %2$s', 'slim-snippets' ), slim_snippets_name( $id ), $error ), (string) get_edit_post_link( $id, 'raw' ) );
 		}
 		$file = plugin_basename( CODE_SNIPPETS_FILE );
 		if ( ! is_plugin_active_for_network( $file ) ) {
