@@ -33,6 +33,9 @@ function slim_snippets_scopes() {
 		'admin-css'      => __( 'CSS: admin', 'slim-snippets' ),
 		'site-head-js'   => __( 'JS: front-end head', 'slim-snippets' ),
 		'site-footer-js' => __( 'JS: front-end footer', 'slim-snippets' ),
+		'head-content'   => __( 'HTML: front-end head', 'slim-snippets' ),
+		'body-content'   => __( 'HTML: front-end body open', 'slim-snippets' ),
+		'footer-content' => __( 'HTML: front-end footer', 'slim-snippets' ),
 	);
 }
 
@@ -383,7 +386,7 @@ add_action(
 			'code-editor',
 			sprintf(
 				'jQuery( function ( $ ) {
-					var modes = { "site-css": "css", "admin-css": "css", "site-head-js": "javascript", "site-footer-js": "javascript" };
+					var modes = { "site-css": "css", "admin-css": "css", "site-head-js": "javascript", "site-footer-js": "javascript", "head-content": "htmlmixed", "body-content": "htmlmixed", "footer-content": "htmlmixed" };
 					var settings = %1$s;
 					// Esc then Tab (or Shift+Tab) leaves the editor. Core\'s defaults do nothing,
 					// which would trap keyboard users inside it.
@@ -1451,7 +1454,8 @@ function slim_snippets_cs_plan( $rows = null, $pro = null ) {
 	foreach ( (array) $rows as $row ) {
 		$name     = sanitize_text_field( $row['name'] );
 		$status   = (int) $row['active'] < 0 ? 'trash' : ( (int) $row['active'] ? 'active' : 'inactive' );
-		$free_css = ! $pro && 'active' === $status && isset( SLIM_SNIPPETS_OUTPUT_HOOKS[ $row['scope'] ] );
+		// HTML snippets are not Pro-only: the free plugin runs them too.
+		$free_css = ! $pro && 'active' === $status && isset( SLIM_SNIPPETS_OUTPUT_HOOKS[ $row['scope'] ] ) && '-content' !== substr( $row['scope'], -8 );
 		$cond     = slim_snippets_has_condition( $row );
 		$active   = $can_activate && 'active' === $status && 'single-use' !== $row['scope'] && ! $free_css && ! $cond;
 		$key      = $key_of( $name, $row['code'] );

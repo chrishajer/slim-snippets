@@ -34,6 +34,9 @@ const SLIM_SNIPPETS_OUTPUT_HOOKS = array(
 	'admin-css'      => 'admin_head',
 	'site-head-js'   => 'wp_head',
 	'site-footer-js' => 'wp_footer',
+	'head-content'   => 'wp_head',
+	'body-content'   => 'wp_body_open',
+	'footer-content' => 'wp_footer',
 );
 
 /**
@@ -52,7 +55,7 @@ function slim_snippets_cap() {
 }
 
 /**
- * Whether a scope holds PHP (as opposed to CSS or JavaScript).
+ * Whether a scope holds PHP (as opposed to CSS, JavaScript, or HTML).
  *
  * @param string $scope Scope name.
  * @return bool
@@ -281,14 +284,17 @@ function slim_snippets_run() {
 }
 
 /**
- * Print a CSS or JavaScript snippet.
+ * Print a CSS, JavaScript, or HTML snippet.
  *
  * @param int    $id    Snippet ID.
  * @param string $scope Scope name.
- * @param string $code  CSS or JavaScript.
+ * @param string $code  CSS, JavaScript, or HTML.
  */
 function slim_snippets_print( $id, $scope, $code ) {
-	if ( '-css' === substr( $scope, -4 ) ) {
+	if ( '-content' === substr( $scope, -8 ) ) {
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML written by an administrator, printed as is like Code Snippets does.
+		echo "\n", $code, "\n";
+	} elseif ( '-css' === substr( $scope, -4 ) ) {
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSS written by an administrator.
 		printf( "<style id=\"slim-snippet-%d\">\n%s\n</style>\n", (int) $id, $code );
 	} else {

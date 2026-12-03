@@ -5,7 +5,7 @@ Run PHP, CSS, and JavaScript snippets without editing `functions.php`. Lightweig
 Slim Snippets keeps the parts of a snippets plugin that matter day to day and leaves the rest out.
 
 - **PHP snippets** that run everywhere, only in the admin, only on the front end, or once.
-- **CSS and JavaScript snippets.** CSS is added to the front-end or admin head. JavaScript is added to the front-end head or footer.
+- **CSS, JavaScript, and HTML snippets.** CSS is added to the front-end or admin head. JavaScript is added to the front-end head or footer. HTML, such as a tracking code with its `<script>` tags, is added as it is to the front-end head, just after the opening `<body>` tag (if the theme supports it), or the footer.
 - **Priority.** Lower numbers run first.
 - **Syntax-highlighting editor** (the CodeMirror editor built into WordPress). The mode follows the snippet's scope.
 - **Activation checks.** PHP is syntax-checked and test-run before it is activated. If it throws an error, dies with a fatal error, or declares a function or class that already exists, it stays inactive and the error is shown.
@@ -18,7 +18,7 @@ Slim Snippets keeps the parts of a snippets plugin that matter day to day and le
 - **Sorting** by name, created date, modified date, ID, or priority, ascending or descending.
 - **Search** across the name, code, description, and tags.
 - **Revisions** of the code, title, and description.
-- **Import and export as JSON** in the same format as Code Snippets, so you can move snippets between the two plugins in either direction. Import several files at once, and choose whether the snippets arrive inactive (the default), keep the status from the file, or are all activated.
+- **Import and export as JSON** in the same format as Code Snippets, so you can move PHP, CSS, JavaScript, and HTML snippets between the two plugins in either direction. Import several files at once, and choose whether the snippets arrive inactive (the default), keep the status from the file, or are all activated.
 - **Migrate from Code Snippets** on the same site with one click: review and choose what will be copied, then Slim Snippets copies the selected snippets, deactivates the Code Snippets plugin, and activates the copies of its active snippets, except the ones the [FAQ](readme.txt) lists as copied inactive. The migration page also lists what uses Code Snippets shortcodes, blocks, widgets, or functions, so you can replace it first.
 - **Clean up.** An option on Snippets > Settings deletes all snippets and tags when the plugin is deleted. It is off by default, so deleting the plugin keeps your snippets.
 - **Updates from GitHub.** New releases show on the Plugins and Updates screens like other plugin updates, and auto-updates can be turned on.
@@ -41,7 +41,7 @@ Slim Snippets updates from its releases on GitHub, not from WordPress.org. A new
 
 ## Safe mode
 
-Safe mode stops Slim Snippets from running any snippets: no PHP runs, and no CSS or JavaScript is added. Snippets are not changed or deactivated, so turning safe mode off brings everything back as it was. Use it when a snippet breaks the site, so you can get in and fix or deactivate it.
+Safe mode stops Slim Snippets from running any snippets: no PHP runs, and no CSS, JavaScript, or HTML is added. Snippets are not changed or deactivated, so turning safe mode off brings everything back as it was. Use it when a snippet breaks the site, so you can get in and fix or deactivate it.
 
 There are two ways to turn it on:
 

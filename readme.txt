@@ -15,7 +15,7 @@ Run PHP, CSS, and JavaScript snippets without editing functions.php. Lightweight
 Slim Snippets keeps the parts of a snippets plugin that matter day to day and leaves the rest out.
 
 * **PHP snippets** that run everywhere, only in the admin, only on the front end, or once.
-* **CSS and JavaScript snippets.** CSS is added to the front-end or admin head. JavaScript is added to the front-end head or footer.
+* **CSS, JavaScript, and HTML snippets.** CSS is added to the front-end or admin head. JavaScript is added to the front-end head or footer. HTML, such as a tracking code with its `<script>` tags, is added as it is to the front-end head, just after the opening `<body>` tag (if the theme supports it), or the footer.
 * **Priority.** Lower numbers run first.
 * **Syntax-highlighting editor** (the CodeMirror editor built into WordPress). The mode follows the snippet's scope.
 * **Activation checks.** PHP is syntax-checked and test-run before it is activated. If it throws an error, dies with a fatal error, or declares a function or class that already exists, it stays inactive and the error is shown.
@@ -28,7 +28,7 @@ Slim Snippets keeps the parts of a snippets plugin that matter day to day and le
 * **Sorting** by name, created date, modified date, ID, or priority, ascending or descending.
 * **Search** across the name, code, description, and tags.
 * **Revisions** of the code, title, and description.
-* **Import and export as JSON** in the same format as Code Snippets, so you can move snippets between the two plugins in either direction. Import several files at once, and choose whether the snippets arrive inactive (the default), keep the status from the file, or are all activated.
+* **Import and export as JSON** in the same format as Code Snippets, so you can move PHP, CSS, JavaScript, and HTML snippets between the two plugins in either direction. Import several files at once, and choose whether the snippets arrive inactive (the default), keep the status from the file, or are all activated.
 * **Migrate from Code Snippets** on the same site with one click: review and choose what will be copied, then Slim Snippets copies the selected snippets, deactivates the Code Snippets plugin, and activates the copies of its active snippets, except the ones the FAQ lists as copied inactive. The migration page also lists what uses Code Snippets shortcodes, blocks, widgets, or functions, so you can replace it first.
 * **Clean up.** An option on Snippets > Settings deletes all snippets and tags when the plugin is deleted. It is off by default, so deleting the plugin keeps your snippets.
 * **Updates from GitHub.** New releases show on the Plugins and Updates screens like other plugin updates, and auto-updates can be turned on.
@@ -55,7 +55,7 @@ If the Code Snippets plugin is active on the same site, Slim Snippets can migrat
 2. Review the lists of active, inactive, and trashed snippets and what will happen to each. Every snippet that can be migrated is selected; clear the ones you do not want.
 3. Click Migrate Selected Snippets and Deactivate Code Snippets. Slim Snippets copies the selected snippets, deactivates the Code Snippets plugin, and activates the copies of the snippets that were active in Code Snippets, except those listed below.
 
-Trashed snippets and snippets with scopes that Slim Snippets does not support (shortcodes, HTML content, and conditions) are not migrated. A snippet that is already in Slim Snippets (same name and code) is not copied again; if that copy is inactive and the snippet is active in Code Snippets, the copy is activated. Run-once snippets are copied inactive, and so are CSS and JavaScript snippets from the free Code Snippets plugin, which does not run them. Snippets that use a Code Snippets condition are copied (and imported) inactive, because Slim Snippets has no conditions; add that condition to the snippet before activation. The migration page also lists what uses a Code Snippets shortcode, block, Elementor widget, or function, so you can replace it first: once Code Snippets is deactivated, a shortcode will show as plain text, a block or widget will show nothing, and a call to one of its functions will fail. It searches the content and custom fields of posts, pages, and other post types (page builders included), widgets, and snippet code, but not theme or plugin files or settings, so check those too.
+Trashed snippets and snippets with scopes that Slim Snippets does not support (shortcodes and conditions) are not migrated. A snippet that is already in Slim Snippets (same name and code) is not copied again; if that copy is inactive and the snippet is active in Code Snippets, the copy is activated. HTML snippets for the head, body, and footer are migrated too, and active ones stay active. Run-once snippets are copied inactive, and so are CSS and JavaScript snippets from the free Code Snippets plugin, which does not run them. Snippets that use a Code Snippets condition are copied (and imported) inactive, because Slim Snippets has no conditions; add that condition to the snippet before activation. The migration page also lists what uses a Code Snippets shortcode, block, Elementor widget, or function, so you can replace it first: once Code Snippets is deactivated, a shortcode will show as plain text, a block or widget will show nothing, and a call to one of its functions will fail. It searches the content and custom fields of posts, pages, and other post types (page builders included), widgets, and snippet code, but not theme or plugin files or settings, so check those too.
 
 A copy with a syntax error, or one that declares a function or class that already exists, stays inactive and is named in the notice. The Code Snippets plugin and its snippets are not changed or deleted. To switch back, deactivate Slim Snippets first, then reactivate Code Snippets. If the Code Snippets plugin is network-activated on multisite, it is not deactivated and every snippet is copied inactive.
 
@@ -67,7 +67,7 @@ To move snippets from Code Snippets on another site, export them there and impor
 
 If the Code Snippets plugin is already active on this site, use the migration above instead. While it is active, every imported snippet is left inactive: Code Snippets is still running the originals, so an active copy would run twice, or cause a fatal error if it declares a function or class.
 
-Run-once snippets are always imported inactive, and snippets with unsupported scopes (shortcodes, HTML content, and conditions) are skipped.
+HTML snippets for the head, body, and footer are imported like any other snippet. Run-once snippets are always imported inactive, and snippets with unsupported scopes (shortcodes and conditions) are skipped.
 
 Code Snippets stores descriptions as HTML. On import they become plain text: paragraphs and line breaks are kept, list items become "- " lines, and links keep their URL in parentheses. The conversion is one way: if you export snippets back to Code Snippets, their descriptions stay plain text.
 
@@ -96,7 +96,7 @@ They stay in the database, so reinstalling the plugin brings them back. Deleting
 Slim Snippets is an independent plugin, but it owes several ideas to [Code Snippets](https://github.com/codesnippetspro/code-snippets) by Shea Bunge (GPL-2.0-or-later). No code was copied. Slim Snippets borrows these from Code Snippets:
 
 * the JSON export format, used so files work in both plugins;
-* the scope names (`global`, `admin`, `front-end`, `single-use`, `site-css`, `admin-css`, `site-head-js`, `site-footer-js`);
+* the scope names (`global`, `admin`, `front-end`, `single-use`, `site-css`, `admin-css`, `site-head-js`, `site-footer-js`, `head-content`, `body-content`, `footer-content`);
 * running snippets with `eval()` and output buffering on `plugins_loaded` at priority 1;
 * skipping the snippet that is being saved, so testing it again cannot declare its functions twice;
 * the single-use scope;
