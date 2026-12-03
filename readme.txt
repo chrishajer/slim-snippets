@@ -4,7 +4,7 @@ Tags: snippets, code, php, css, javascript
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.3
+Stable tag: 1.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -106,7 +106,8 @@ Thank you to the Code Snippets authors.
 
 == Changelog ==
 
-= 1.4.3 | 2026-12-02 =
-* Updated the readme to name the migration button and to list conditions among the snippets that are not migrated.
+= 1.5.0 | 2026-12-03 =
+* Added a Status column to the snippets list with an on/off switch to activate or deactivate each snippet.
+* Removed the Activate and Deactivate links under each snippet name.
 
 Older versions are listed in `changelog.txt`.
