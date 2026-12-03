@@ -774,18 +774,29 @@ $tagged        = array(
 	$make( "<!-- note -->\nbody { color: inherit; }", 'admin-css' ),
 );
 $tagged_states = array_map( fn( $id ) => slim_snippets_activate( $id )[0], $tagged );
+// Re-saving a snippet that was already active keeps it active, with a warning.
+$resaved       = $make( '<style>body{}</style>', 'site-css' );
+$resave        = slim_snippets_activate( $resaved, true );
+$tag_migrate   = array_values( slim_snippets_cs_check( array( $make( '<script>void 0;</script>', 'site-footer-js' ), $make( '<p>hi</p>', 'body-content' ) ) ) );
 $html_plan     = slim_snippets_cs_plan( array( array_merge( $cs_row( 'cs html', '<meta name="slim-check-cs">', 1 ), array( 'scope' => 'footer-content' ) ) ), false );
 $check(
 	'ok' === $html_state && "\n$html_code\n" === $html_out
 	&& array( 'error', 'error', 'ok', 'ok' ) === $tagged_states
 	&& 'draft' === get_post_status( $tagged[0] ) && false !== strpos( get_post_meta( $tagged[0], '_slim_snippets_error', true ), 'HTML scope' )
-	&& 'active' === $html_plan[0]['result'] && ! $html_plan[0]['free_asset'],
-	'HTML snippets print as is; CSS/JS starting with a tag stay inactive; free HTML copied active: ' . wp_json_encode( array( $html_state, $tagged_states, $html_plan[0]['result'] ) )
+	&& 'active' === $html_plan[0]['result'] && ! $html_plan[0]['free_asset']
+	&& 'ok' === $resave[0] && false !== strpos( $resave[1], 'HTML scope' ) && 'publish' === get_post_status( $resaved )
+	&& false !== strpos( $tag_migrate[0], 'HTML scope' ) && '' === $tag_migrate[1],
+	'HTML snippets print as is; CSS/JS starting with a tag stay inactive unless already active; migration checks tags too; free HTML copied active: ' . wp_json_encode( array( $html_state, $tagged_states, $resave, $tag_migrate, $html_plan[0]['result'] ) )
 );
 
 // 32. The redeclare error says how to fix it.
-$hint = slim_snippets_redeclared( 'function wp_die() {}' );
-$check( false !== strpos( $hint, 'Cannot redeclare function wp_die()' ) && false !== strpos( $hint, 'function_exists()' ), "redeclare error has a fix ($hint)" );
+$hint    = slim_snippets_redeclared( 'function wp_die() {}' );
+$cs_hint = slim_snippets_cs_check( array( $make( 'function slim_check_cs_taken() {}' ) ) );
+$cs_hint = reset( $cs_hint );
+$check(
+	false !== strpos( $hint, 'Cannot redeclare function wp_die()' ) && false !== strpos( $hint, 'function_exists()' ) && false !== strpos( $cs_hint, 'function_exists()' ),
+	"redeclare error has a fix, also when migrating ($hint | $cs_hint)"
+);
 
 // 33. A snippet saved without a title is named "Snippet <ID>" (new, updated,
 // or imported); a title is kept. Migration still sees an auto-named snippet

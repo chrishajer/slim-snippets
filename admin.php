@@ -104,6 +104,9 @@ function slim_snippets_report( $id, $result ) {
 	} elseif ( 'ran' === $state ) {
 		/* translators: %s: snippet name */
 		slim_snippets_notice( 'success', sprintf( __( '"%s" ran once and stays inactive.', 'slim-snippets' ), $name ), $text );
+	} elseif ( $text ) {
+		/* translators: 1: snippet name, 2: warning */
+		slim_snippets_notice( 'warning', sprintf( __( '"%1$s" is still active, but: %2$s', 'slim-snippets' ), $name, $text ) );
 	}
 	return 'ok' === $state;
 }
@@ -356,7 +359,7 @@ add_action(
 		}
 		// Only say so when the status changed; re-saving an active snippet just says "Snippet saved".
 		if ( $pending['activate'] ) {
-			if ( slim_snippets_report( $id, slim_snippets_activate( $id ) ) && ! $pending['was_active'] ) {
+			if ( slim_snippets_report( $id, slim_snippets_activate( $id, $pending['was_active'] ) ) && ! $pending['was_active'] ) {
 				slim_snippets_notice( 'success', __( 'Snippet is active.', 'slim-snippets' ) );
 			}
 		} elseif ( $pending['was_active'] ) {
@@ -1483,7 +1486,7 @@ function slim_snippets_cs_plan( $rows = null, $pro = null ) {
 		$name     = sanitize_text_field( $row['name'] );
 		$status   = (int) $row['active'] < 0 ? 'trash' : ( (int) $row['active'] ? 'active' : 'inactive' );
 		// HTML snippets are not Pro-only: the free plugin runs them too.
-		$free_css = ! $pro && 'active' === $status && isset( SLIM_SNIPPETS_OUTPUT_HOOKS[ $row['scope'] ] ) && '-content' !== substr( $row['scope'], -8 );
+		$free_css = ! $pro && 'active' === $status && isset( SLIM_SNIPPETS_OUTPUT_HOOKS[ $row['scope'] ] ) && ! slim_snippets_is_html( $row['scope'] );
 		$cond     = slim_snippets_has_condition( $row );
 		$active   = $can_activate && 'active' === $status && 'single-use' !== $row['scope'] && ! $free_css && ! $cond;
 		$key      = $key_of( $name, $row['code'] );
@@ -1729,7 +1732,8 @@ function slim_snippets_cs_embed_lines( $embeds ) {
  * copies skip the test run and function_exists(): Code Snippets already ran
  * the same code in this request, so those would always fail. What is checked
  * is that the code parses and declares nothing that an active Slim Snippets
- * snippet, or an earlier copy in the list, already declares.
+ * snippet, or an earlier copy in the list, already declares, and that CSS or
+ * JavaScript does not start with an HTML tag.
  *
  * @param int[] $ids Snippet IDs, in activation order.
  * @return array<int, string> ID => error, '' when it can be activated.
@@ -1743,15 +1747,15 @@ function slim_snippets_cs_check( $ids ) {
 	}
 	$errors = array();
 	foreach ( $ids as $id ) {
-		$error = '';
-		if ( slim_snippets_is_php( slim_snippets_scope( $id ) ) ) {
-			$code  = get_post_field( 'post_content', $id );
+		$scope = slim_snippets_scope( $id );
+		$code  = get_post_field( 'post_content', $id );
+		$error = slim_snippets_tag_error( $scope, $code );
+		if ( slim_snippets_is_php( $scope ) ) {
 			$error = slim_snippets_lint( $code );
 			$found = $error ? array() : slim_snippets_declarations( $code );
 			$clash = array_intersect_key( $found, $taken );
 			if ( $clash ) {
-				/* translators: %s: for example "function my_helper()" or "class My_Class" */
-				$error = sprintf( __( 'Cannot redeclare %s: it already exists in another snippet, a plugin, or the theme', 'slim-snippets' ), reset( $clash ) );
+				$error = slim_snippets_redeclare_error( reset( $clash ) );
 			} else {
 				$taken += $found;
 			}

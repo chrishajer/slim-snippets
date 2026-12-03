@@ -65,6 +65,45 @@ function slim_snippets_is_php( $scope ) {
 }
 
 /**
+ * Whether a scope holds HTML, printed as is.
+ *
+ * @param string $scope Scope name.
+ * @return bool
+ */
+function slim_snippets_is_html( $scope ) {
+	return '-content' === substr( $scope, -strlen( '-content' ) );
+}
+
+/**
+ * Why CSS or JavaScript cannot run as written: it starts with an HTML tag.
+ *
+ * CSS or JavaScript pasted with its own tags (tracking codes come that way,
+ * often after an HTML comment) is printed inside the <style> or <script> tag
+ * added around it, so it would not run, and nothing would say so.
+ *
+ * @param string $scope Scope name.
+ * @param string $code  Snippet code.
+ * @return string Error message, or '' when the code is fine.
+ */
+function slim_snippets_tag_error( $scope, $code ) {
+	if ( slim_snippets_is_php( $scope ) || slim_snippets_is_html( $scope ) || ! preg_match( '/^\s*(?:<!--.*?-->\s*)*<[a-z]/is', $code ) ) {
+		return '';
+	}
+	return __( 'The code starts with an HTML tag, such as <script> or <style>. Remove the opening and closing tags, which Slim Snippets adds for CSS and JavaScript, or choose an HTML scope to add the code as it is.', 'slim-snippets' );
+}
+
+/**
+ * Error for a function or class that is declared twice.
+ *
+ * @param string $label For example "function my_helper()" or "class My_Class".
+ * @return string
+ */
+function slim_snippets_redeclare_error( $label ) {
+	/* translators: %s: for example "function my_helper()" or "class My_Class" */
+	return sprintf( __( 'Cannot redeclare %s: it already exists in another snippet, a plugin, or the theme. Rename it, or wrap it in a function_exists() or class_exists() check.', 'slim-snippets' ), $label );
+}
+
+/**
  * Scope of a snippet.
  *
  * @param int $id Snippet ID.
@@ -291,7 +330,7 @@ function slim_snippets_run() {
  * @param string $code  CSS, JavaScript, or HTML.
  */
 function slim_snippets_print( $id, $scope, $code ) {
-	if ( '-content' === substr( $scope, -8 ) ) {
+	if ( slim_snippets_is_html( $scope ) ) {
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML written by an administrator, printed as is like Code Snippets does.
 		echo "\n", $code, "\n";
 	} elseif ( '-css' === substr( $scope, -4 ) ) {
@@ -456,8 +495,7 @@ function slim_snippets_redeclared( $code, $id = 0 ) {
 	foreach ( slim_snippets_declarations( $code ) as $key => $label ) {
 		$exists = $exists ? $exists : ( isset( $taken[ $key ] ) ? $label : '' );
 	}
-	/* translators: %s: for example "function my_helper()" or "class My_Class" */
-	return $exists ? sprintf( __( 'Cannot redeclare %s: it already exists in another snippet, a plugin, or the theme. Rename it, or wrap it in a function_exists() or class_exists() check.', 'slim-snippets' ), $exists ) : '';
+	return $exists ? slim_snippets_redeclare_error( $exists ) : '';
 }
 
 /**
@@ -498,10 +536,11 @@ function slim_snippets_table_exists( $table ) {
  * is already saved, and the leftover slim_snippets_testing option is reported
  * on the next visit to a snippets screen.
  *
- * @param int $id Snippet ID.
- * @return array{0: string, 1: string} State ('ok', 'ran' or 'error') and a message or the output.
+ * @param int  $id         Snippet ID.
+ * @param bool $was_active Whether the snippet was active before this save.
+ * @return array{0: string, 1: string} State ('ok', 'ran' or 'error') and a message, a warning or the output.
  */
-function slim_snippets_activate( $id ) {
+function slim_snippets_activate( $id, $was_active = false ) {
 	$post = get_post( $id );
 	if ( ! $post || 'slim_snippet' !== $post->post_type || 'trash' === $post->post_status ) {
 		return array( 'error', __( 'Snippet not found.', 'slim-snippets' ) );
@@ -512,6 +551,7 @@ function slim_snippets_activate( $id ) {
 
 	$scope   = slim_snippets_scope( $id );
 	$message = '';
+	$warning = '';
 	$output  = '';
 	if ( slim_snippets_is_php( $scope ) ) {
 		$message = slim_snippets_lint( $post->post_content );
@@ -527,11 +567,13 @@ function slim_snippets_activate( $id ) {
 			delete_option( 'slim_snippets_testing' );
 			$message = $error ? slim_snippets_describe( $error ) : '';
 		}
-	} elseif ( '-content' !== substr( $scope, -8 ) && preg_match( '/^\s*(?:<!--.*?-->\s*)*<[a-z]/is', $post->post_content ) ) {
-		// CSS or JavaScript pasted with its own tags (tracking codes come that
-		// way, often after an HTML comment). Printed inside the <style> or
-		// <script> tag added around it, it would never run, and nothing would say so.
-		$message = __( 'The code starts with an HTML tag, such as <script> or <style>. Remove the opening and closing tags, which Slim Snippets adds for CSS and JavaScript, or choose an HTML scope to add the code as it is.', 'slim-snippets' );
+	} else {
+		$message = slim_snippets_tag_error( $scope, $post->post_content );
+		// A snippet that was already active stays active with a warning: CSS
+		// saved with its tags before this check still applies all but its
+		// first rule, and turning it off on a plain save would drop all of it.
+		$warning = $was_active ? $message : '';
+		$message = $was_active ? '' : $message;
 	}
 
 	if ( $message ) {
@@ -545,7 +587,7 @@ function slim_snippets_activate( $id ) {
 	}
 
 	slim_snippets_set_status( $id, 'publish' );
-	return array( 'ok', '' );
+	return array( 'ok', $warning );
 }
 
 /**
