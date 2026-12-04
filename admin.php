@@ -298,7 +298,7 @@ function slim_snippets_box( $post ) {
 		<p><button type="submit" name="slim_snippets_action" value="deactivate" class="button-link"><?php esc_html_e( 'Deactivate', 'slim-snippets' ); ?></button></p>
 	<?php endif; ?>
 	<?php if ( 'auto-draft' !== $post->post_status ) : ?>
-		<p><a class="submitdelete" style="color:#b32d2e" href="<?php echo esc_url( get_delete_post_link( $post->ID ) ); ?>"><?php esc_html_e( 'Move to Trash', 'slim-snippets' ); ?></a></p>
+		<p class="slim-snippets-trash"><a class="submitdelete" style="color:#b32d2e" href="<?php echo esc_url( get_delete_post_link( $post->ID ) ); ?>"><?php esc_html_e( 'Move to Trash', 'slim-snippets' ); ?></a></p>
 	<?php endif; ?>
 	<?php
 }
@@ -384,8 +384,9 @@ add_action(
 		wp_dequeue_script( 'autosave' );
 
 		// Core removes the padding of the Publish box (#submitdiv), whose ID the
-		// Snippet box reuses. Give it the padding the other boxes have.
-		wp_add_inline_style( 'wp-admin', '#poststuff #submitdiv .inside{margin:6px 0 0;padding:0 12px 12px}' );
+		// Snippet box reuses. Give it the padding the other boxes have. A line sets
+		// Move to Trash apart from Deactivate, so one is not clicked for the other.
+		wp_add_inline_style( 'wp-admin', '#poststuff #submitdiv .inside{margin:6px 0 0;padding:0 12px 12px}#submitdiv .slim-snippets-trash{margin:20px -12px 0;padding:12px 12px 0;border-top:1px solid #dcdcde}' );
 
 		// Name the button after the scope. Not in the code editor script below,
 		// which does not load when the user turned syntax highlighting off.
