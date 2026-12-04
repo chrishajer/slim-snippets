@@ -372,8 +372,9 @@ $check(
 // 22. Updater: the latest release and its zip are offered (also when not newer,
 // so WordPress shows the auto-updates toggle), with the readme.txt versions
 // ("Tested up to: 7.1" covers the site's 7.1.x); another plugin's github.com
-// update, a zip from anywhere else and a failed request are ignored.
-$slim_wp     = get_bloginfo( 'version' );
+// update, a zip from anywhere else and a failed request are ignored. On a
+// pre-release such as 7.2-RC5, the version is compared without the -RC5 part.
+$slim_wp     = preg_replace( '/-.*$/', '', get_bloginfo( 'version' ) );
 $slim_readme = "Tested up to: " . implode( '.', array_slice( explode( '.', $slim_wp ), 0, 2 ) ) . "\nRequires at least: 6.0\nRequires PHP: 7.4\n";
 $slim_github = null;
 $mock        = function ( $pre, $args, $url ) use ( &$slim_github, $slim_readme ) {
@@ -410,6 +411,22 @@ $check(
 	&& false === $other && false === $foreign && false === $down && is_wp_error( $down_info ),
 	'updater: ' . wp_json_encode( array( $up, $other, $foreign, $down ) )
 );
+
+// 38. On 7.1.6-RC1, "Tested up to: 7.1" is offered as 7.1.6, which Dashboard >
+// Updates compares with the site's version without -RC1: tested, not "Not tested".
+$slim_real_wp          = $GLOBALS['wp_version'];
+$GLOBALS['wp_version'] = '7.1.6-RC1';
+$rc_mock               = function ( $pre, $args, $url ) use ( $release, $zip ) {
+	if ( 'https://raw.githubusercontent.com/chrishajer/slim-snippets/v9.0.0/readme.txt' === $url ) {
+		return array( 'response' => array( 'code' => 200, 'message' => 'OK' ), 'body' => "Tested up to: 7.1\n", 'headers' => array(), 'cookies' => array() );
+	}
+	return false === strpos( $url, 'api.github.com/repos/chrishajer/slim-snippets/releases/latest' ) ? $pre : $release( $zip );
+};
+add_filter( 'pre_http_request', $rc_mock, 10, 3 );
+$rc_up = slim_snippets_update_check( false, array(), $mine );
+remove_filter( 'pre_http_request', $rc_mock, 10 );
+$GLOBALS['wp_version'] = $slim_real_wp;
+$check( is_array( $rc_up ) && '7.1.6' === $rc_up['tested'], 'tested up to 7.1 on 7.1.6-RC1 is offered as 7.1.6: ' . wp_json_encode( $rc_up ) );
 
 // 23. Only the activation checks make a snippet active. Publishing or
 // scheduling good code with wp_insert_post() (the WordPress importer, WP-CLI),
