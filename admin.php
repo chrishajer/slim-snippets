@@ -243,8 +243,17 @@ add_action(
 		<div id="slim-snippets-editor">
 			<p><label for="slim-snippets-code" id="slim-snippets-code-label"><strong><?php esc_html_e( 'Code', 'slim-snippets' ); ?></strong></label></p>
 			<?php // Shown by the code editor script: the plain textarea needs no keyboard help. ?>
-			<p id="slim-snippets-code-help" class="description" hidden><?php esc_html_e( 'In the code editor, the Tab key enters a tab character. To move out of the editor, press the Esc key and then the Tab key. To save, press Ctrl+S (Command+S on a Mac).', 'slim-snippets' ); ?> <span id="slim-snippets-tag-help"></span></p>
-			<textarea id="slim-snippets-code" name="content" class="widefat code" rows="20" spellcheck="false"><?php echo esc_textarea( $code ); ?></textarea>
+			<p id="slim-snippets-code-help" class="description" hidden><?php esc_html_e( 'In the code editor, the Tab key enters a tab character. To move out of the editor, press the Esc key and then the Tab key. To save, press Ctrl+S (Command+S on a Mac).', 'slim-snippets' ); ?></p>
+			<?php
+			// CSS and JavaScript are printed inside a <style> or <script> tag. The scope
+			// script shows that tag above and below the code, so it is not pasted in as
+			// well. Screen readers skip the tag lines and get the help sentence instead.
+			// The code editor goes right after the textarea, so above the closing line.
+			?>
+			<p id="slim-snippets-tag-help" class="description" hidden></p>
+			<div id="slim-snippets-tag-open" class="slim-snippets-tag" dir="ltr" aria-hidden="true" hidden></div>
+			<textarea id="slim-snippets-code" name="content" class="widefat code" rows="20" spellcheck="false" aria-describedby="slim-snippets-tag-help"><?php echo esc_textarea( $code ); ?></textarea>
+			<div id="slim-snippets-tag-close" class="slim-snippets-tag" dir="ltr" aria-hidden="true" hidden></div>
 			<p><label for="slim-snippets-desc"><strong><?php esc_html_e( 'Description', 'slim-snippets' ); ?></strong></label></p>
 			<textarea id="slim-snippets-desc" name="excerpt" class="widefat" rows="7"><?php echo esc_textarea( $desc ); ?></textarea>
 		</div>
@@ -388,20 +397,45 @@ add_action(
 		// Core removes the padding of the Publish box (#submitdiv), whose ID the
 		// Snippet box reuses. Give it the padding the other boxes have. A line sets
 		// Move to Trash apart from Deactivate, so one is not clicked for the other.
-		wp_add_inline_style( 'wp-admin', '#poststuff #submitdiv .inside{margin:6px 0 0;padding:0 12px 12px}#submitdiv .slim-snippets-trash{margin:20px -12px 0;padding:12px 12px 0;border-top:1px solid #dcdcde}' );
+		wp_add_inline_style( 'wp-admin', '#poststuff #submitdiv .inside{margin:6px 0 0;padding:0 12px 12px}#submitdiv .slim-snippets-trash{margin:20px -12px 0;padding:12px 12px 0;border-top:1px solid #dcdcde}#slim-snippets-editor .slim-snippets-tag{margin:4px 0;font-family:Consolas,Monaco,monospace;color:#646970}' );
 
-		// Name the button after the scope. Not in the code editor script below,
-		// which does not load when the user turned syntax highlighting off.
+		$modes = array(
+			'site-css'       => 'css',
+			'admin-css'      => 'css',
+			'site-head-js'   => 'javascript',
+			'site-footer-js' => 'javascript',
+			'head-content'   => 'htmlmixed',
+			'body-content'   => 'htmlmixed',
+			'footer-content' => 'htmlmixed',
+		);
+
+		// Follow the scope: name the button, and show the <style> or <script> tag
+		// around CSS and JavaScript. Not in the code editor script below, which
+		// does not load when the user turned syntax highlighting off.
 		wp_add_inline_script(
 			'post',
 			sprintf(
 				'jQuery( function ( $ ) {
-					var labels = %s, scope = $( "#slim-snippets-scope" );
-					function label() { $( "#submitdiv button[value=activate]" ).text( labels[ "single-use" === scope.val() ? 1 : 0 ] ); }
-					scope.on( "change", label );
-					label();
+					var labels = %1$s, modes = %2$s, tags = %3$s, scope = $( "#slim-snippets-scope" );
+					function sync() {
+						var tag = tags[ modes[ scope.val() ] ] || [ "", "", "" ];
+						$( "#submitdiv button[value=activate]" ).text( labels[ "single-use" === scope.val() ? 1 : 0 ] );
+						$( "#slim-snippets-tag-open" ).text( tag[0] ).prop( "hidden", ! tag[0] );
+						$( "#slim-snippets-tag-close" ).text( tag[1] ).prop( "hidden", ! tag[1] );
+						$( "#slim-snippets-tag-help" ).text( tag[2] ).prop( "hidden", ! tag[2] );
+					}
+					scope.on( "change", sync );
+					sync();
 				} );',
-				wp_json_encode( array( __( 'Activate', 'slim-snippets' ), __( 'Run Once', 'slim-snippets' ) ) )
+				wp_json_encode( array( __( 'Activate', 'slim-snippets' ), __( 'Run Once', 'slim-snippets' ) ) ),
+				wp_json_encode( $modes ),
+				// wp_json_encode() writes "</" as "<\/", so the tags cannot end this inline script.
+				wp_json_encode(
+					array(
+						'css'        => array( '<style>', '</style>', __( 'Slim Snippets adds the <style> and </style> tags around this code.', 'slim-snippets' ) ),
+						'javascript' => array( '<script>', '</script>', __( 'Slim Snippets adds the <script> and </script> tags around this code.', 'slim-snippets' ) ),
+					)
+				)
 			)
 		);
 
@@ -413,7 +447,7 @@ add_action(
 			'code-editor',
 			sprintf(
 				'jQuery( function ( $ ) {
-					var modes = { "site-css": "css", "admin-css": "css", "site-head-js": "javascript", "site-footer-js": "javascript", "head-content": "htmlmixed", "body-content": "htmlmixed", "footer-content": "htmlmixed" };
+					var modes = %2$s;
 					var settings = %1$s;
 					// Esc then Tab (or Shift+Tab) leaves the editor. Core\'s defaults do nothing,
 					// which would trap keyboard users inside it.
@@ -426,42 +460,23 @@ add_action(
 						role: "textbox",
 						"aria-multiline": "true",
 						"aria-labelledby": "slim-snippets-code-label",
-						"aria-describedby": "slim-snippets-code-help" + ( $( "#slim-snippets-error" ).length ? " slim-snippets-error" : "" )
+						"aria-describedby": "slim-snippets-code-help slim-snippets-tag-help" + ( $( "#slim-snippets-error" ).length ? " slim-snippets-error" : "" )
 					} );
 					$( "#slim-snippets-code-label" ).on( "click", function () { editor.focus(); } );
 					// Ctrl+S or Cmd+S in the editor clicks Save instead of opening the browser\'s Save Page dialog.
 					var save = function () { $( "#submitdiv button[value=save]" ).trigger( "click" ); };
 					editor.addKeyMap( { "Ctrl-S": save, "Cmd-S": save } );
-					// CSS and JavaScript are printed inside a <style> or <script> tag. Show
-					// that tag above and below the editor, so it is not pasted in as well.
-					// Screen readers skip the lines and get the help sentence instead.
-					var tags = %2$s;
-					var wrap = $( editor.getWrapperElement() );
-					var open = $( "<div class=\"slim-snippets-tag\" dir=\"ltr\" aria-hidden=\"true\"></div>" ).insertBefore( wrap );
-					var close = $( "<div class=\"slim-snippets-tag\" dir=\"ltr\" aria-hidden=\"true\"></div>" ).insertAfter( wrap );
+					// Highlight the code as the scope\'s language.
 					var scope = $( "#slim-snippets-scope" );
-					function sync() {
-						var mode = modes[ scope.val() ];
-						var tag = tags[ mode ] || [ "", "", "" ];
-						editor.setOption( "mode", mode || "text/x-php" );
-						open.text( tag[0] ).prop( "hidden", ! tag[0] );
-						close.text( tag[1] ).prop( "hidden", ! tag[1] );
-						$( "#slim-snippets-tag-help" ).text( tag[2] );
-					}
-					scope.on( "change", sync );
-					sync();
+					function mode() { editor.setOption( "mode", modes[ scope.val() ] || "text/x-php" ); }
+					scope.on( "change", mode );
+					mode();
 				} );',
 				wp_json_encode( $settings ),
-				// wp_json_encode() writes "</" as "<\/", so the tags cannot end this inline script.
-				wp_json_encode(
-					array(
-						'css'        => array( '<style>', '</style>', __( 'Slim Snippets adds the <style> and </style> tags around this code.', 'slim-snippets' ) ),
-						'javascript' => array( '<script>', '</script>', __( 'Slim Snippets adds the <script> and </script> tags around this code.', 'slim-snippets' ) ),
-					)
-				)
+				wp_json_encode( $modes )
 			)
 		);
-		wp_add_inline_style( 'code-editor', '#slim-snippets-editor{margin-top:1em}#slim-snippets-editor .CodeMirror{height:60vh;min-height:300px;border:1px solid #c3c4c7}#slim-snippets-editor .CodeMirror-focused{border-color:#2271b1;box-shadow:0 0 0 1px #2271b1;outline:2px solid transparent}#slim-snippets-editor .slim-snippets-tag{margin:4px 0;font-family:Consolas,Monaco,monospace;color:#646970}' );
+		wp_add_inline_style( 'code-editor', '#slim-snippets-editor{margin-top:1em}#slim-snippets-editor .CodeMirror{height:60vh;min-height:300px;border:1px solid #c3c4c7}#slim-snippets-editor .CodeMirror-focused{border-color:#2271b1;box-shadow:0 0 0 1px #2271b1;outline:2px solid transparent}' );
 	}
 );
 
