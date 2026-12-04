@@ -298,7 +298,8 @@ function slim_snippets_box( $post ) {
 		<p><button type="submit" name="slim_snippets_action" value="deactivate" class="button-link"><?php esc_html_e( 'Deactivate', 'slim-snippets' ); ?></button></p>
 	<?php endif; ?>
 	<?php if ( 'auto-draft' !== $post->post_status ) : ?>
-		<p class="slim-snippets-trash"><a class="submitdelete" style="color:#b32d2e" href="<?php echo esc_url( get_delete_post_link( $post->ID ) ); ?>"><?php esc_html_e( 'Move to Trash', 'slim-snippets' ); ?></a></p>
+		<?php // With EMPTY_TRASH_DAYS set to 0 there is no Trash, and the link deletes the snippet, as in core's Publish box. ?>
+		<p class="slim-snippets-trash"><a class="submitdelete" style="color:#b32d2e" href="<?php echo esc_url( get_delete_post_link( $post->ID ) ); ?>"><?php echo EMPTY_TRASH_DAYS ? esc_html__( 'Move to Trash', 'slim-snippets' ) : esc_html__( 'Delete Permanently', 'slim-snippets' ); ?></a></p>
 	<?php endif; ?>
 	<?php
 }
