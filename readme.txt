@@ -4,7 +4,7 @@ Tags: snippets, php, css, javascript, html
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.6.1
+Stable tag: 1.6.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -99,7 +99,13 @@ Thank you to the Code Snippets authors.
 
 == Changelog ==
 
-= 1.6.1 | 2026-12-04 =
-* Fixed active snippets still showing an error after the Code Snippets plugin was deactivated.
+= 1.6.2 | 2026-12-04 =
+* Added a plugin icon to the Dashboard > Updates screen.
+* Added a prompt before leaving the edit screen with unsaved changes.
+* Updated the snippet edit screen buttons to Activate and Run Once, and moved Deactivate to a link below the Save button.
+* Fixed the code running right away when an active snippet was saved after its scope was changed to PHP: run once.
+* Fixed the Run Once button and the `<style>` and `<script>` tag hints when syntax highlighting is turned off.
+* Fixed the plugin showing as not tested on some WordPress release candidates.
+* Fixed Move to Trash not saying Delete Permanently when the Trash is turned off.
 
 Older versions are listed in `changelog.txt`.
