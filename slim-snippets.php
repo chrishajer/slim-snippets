@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       Slim Snippets
  * Plugin URI:        https://github.com/chrishajer/slim-snippets
- * Description:       Run PHP, CSS, and JavaScript snippets without editing functions.php. Migrate from the Code Snippets plugin or import its exports.
- * Version:           1.5.0
+ * Description:       Run PHP, CSS, JavaScript, and HTML snippets without editing functions.php. Migrate from the Code Snippets plugin or import its exports.
+ * Version:           1.6.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Chris Hajer
@@ -22,7 +22,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SLIM_SNIPPETS_VERSION', '1.5.0' );
+define( 'SLIM_SNIPPETS_VERSION', '1.6.0' );
 define( 'SLIM_SNIPPETS_FILE', __FILE__ );
 
 /**
@@ -34,6 +34,9 @@ const SLIM_SNIPPETS_OUTPUT_HOOKS = array(
 	'admin-css'      => 'admin_head',
 	'site-head-js'   => 'wp_head',
 	'site-footer-js' => 'wp_footer',
+	'head-content'   => 'wp_head',
+	'body-content'   => 'wp_body_open',
+	'footer-content' => 'wp_footer',
 );
 
 /**
@@ -52,13 +55,52 @@ function slim_snippets_cap() {
 }
 
 /**
- * Whether a scope holds PHP (as opposed to CSS or JavaScript).
+ * Whether a scope holds PHP (as opposed to CSS, JavaScript, or HTML).
  *
  * @param string $scope Scope name.
  * @return bool
  */
 function slim_snippets_is_php( $scope ) {
 	return ! array_key_exists( $scope, SLIM_SNIPPETS_OUTPUT_HOOKS );
+}
+
+/**
+ * Whether a scope holds HTML, printed as is.
+ *
+ * @param string $scope Scope name.
+ * @return bool
+ */
+function slim_snippets_is_html( $scope ) {
+	return '-content' === substr( $scope, -strlen( '-content' ) );
+}
+
+/**
+ * Why CSS or JavaScript cannot run as written: it starts with an HTML tag.
+ *
+ * CSS or JavaScript pasted with its own tags (tracking codes come that way,
+ * often after an HTML comment) is printed inside the <style> or <script> tag
+ * added around it, so it would not run, and nothing would say so.
+ *
+ * @param string $scope Scope name.
+ * @param string $code  Snippet code.
+ * @return string Error message, or '' when the code is fine.
+ */
+function slim_snippets_tag_error( $scope, $code ) {
+	if ( slim_snippets_is_php( $scope ) || slim_snippets_is_html( $scope ) || ! preg_match( '/^\s*(?:<!--.*?-->\s*)*<[a-z]/is', $code ) ) {
+		return '';
+	}
+	return __( 'The code starts with an HTML tag, such as <script> or <style>. Remove the opening and closing tags, which Slim Snippets adds for CSS and JavaScript, or choose an HTML scope to add the code as it is.', 'slim-snippets' );
+}
+
+/**
+ * Error for a function or class that is declared twice.
+ *
+ * @param string $label For example "function my_helper()" or "class My_Class".
+ * @return string
+ */
+function slim_snippets_redeclare_error( $label ) {
+	/* translators: %s: for example "function my_helper()" or "class My_Class" */
+	return sprintf( __( 'Cannot redeclare %s: it already exists in another snippet, a plugin, or the theme. Rename it, or wrap it in a function_exists() or class_exists() check.', 'slim-snippets' ), $label );
 }
 
 /**
@@ -281,14 +323,17 @@ function slim_snippets_run() {
 }
 
 /**
- * Print a CSS or JavaScript snippet.
+ * Print a CSS, JavaScript, or HTML snippet.
  *
  * @param int    $id    Snippet ID.
  * @param string $scope Scope name.
- * @param string $code  CSS or JavaScript.
+ * @param string $code  CSS, JavaScript, or HTML.
  */
 function slim_snippets_print( $id, $scope, $code ) {
-	if ( '-css' === substr( $scope, -4 ) ) {
+	if ( slim_snippets_is_html( $scope ) ) {
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML written by an administrator, printed as is like Code Snippets does.
+		echo "\n", $code, "\n";
+	} elseif ( '-css' === substr( $scope, -4 ) ) {
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSS written by an administrator.
 		printf( "<style id=\"slim-snippet-%d\">\n%s\n</style>\n", (int) $id, $code );
 	} else {
@@ -450,8 +495,7 @@ function slim_snippets_redeclared( $code, $id = 0 ) {
 	foreach ( slim_snippets_declarations( $code ) as $key => $label ) {
 		$exists = $exists ? $exists : ( isset( $taken[ $key ] ) ? $label : '' );
 	}
-	/* translators: %s: for example "function my_helper()" or "class My_Class" */
-	return $exists ? sprintf( __( 'Cannot redeclare %s: it already exists in another snippet, a plugin, or the theme', 'slim-snippets' ), $exists ) : '';
+	return $exists ? slim_snippets_redeclare_error( $exists ) : '';
 }
 
 /**
@@ -492,10 +536,11 @@ function slim_snippets_table_exists( $table ) {
  * is already saved, and the leftover slim_snippets_testing option is reported
  * on the next visit to a snippets screen.
  *
- * @param int $id Snippet ID.
- * @return array{0: string, 1: string} State ('ok', 'ran' or 'error') and a message or the output.
+ * @param int  $id         Snippet ID.
+ * @param bool $was_active Whether the snippet was active before this save.
+ * @return array{0: string, 1: string} State ('ok', 'ran' or 'error') and a message, a warning or the output.
  */
-function slim_snippets_activate( $id ) {
+function slim_snippets_activate( $id, $was_active = false ) {
 	$post = get_post( $id );
 	if ( ! $post || 'slim_snippet' !== $post->post_type || 'trash' === $post->post_status ) {
 		return array( 'error', __( 'Snippet not found.', 'slim-snippets' ) );
@@ -504,11 +549,13 @@ function slim_snippets_activate( $id ) {
 		return array( 'ok', '' );
 	}
 
-	$scope = slim_snippets_scope( $id );
+	$scope   = slim_snippets_scope( $id );
+	$message = '';
+	$warning = '';
+	$output  = '';
 	if ( slim_snippets_is_php( $scope ) ) {
 		$message = slim_snippets_lint( $post->post_content );
 		$message = $message ? $message : slim_snippets_redeclared( $post->post_content, $id );
-		$output  = '';
 		if ( ! $message ) {
 			static $shutdown = false;
 			if ( ! $shutdown ) {
@@ -520,20 +567,27 @@ function slim_snippets_activate( $id ) {
 			delete_option( 'slim_snippets_testing' );
 			$message = $error ? slim_snippets_describe( $error ) : '';
 		}
+	} else {
+		$message = slim_snippets_tag_error( $scope, $post->post_content );
+		// A snippet that was already active stays active with a warning: CSS
+		// saved with its tags before this check still applies all but its
+		// first rule, and turning it off on a plain save would drop all of it.
+		$warning = $was_active ? $message : '';
+		$message = $was_active ? '' : $message;
+	}
 
-		if ( $message ) {
-			update_post_meta( $id, '_slim_snippets_error', $message );
-			return array( 'error', $message );
-		}
-		delete_post_meta( $id, '_slim_snippets_error' );
+	if ( $message ) {
+		update_post_meta( $id, '_slim_snippets_error', $message );
+		return array( 'error', $message );
+	}
+	delete_post_meta( $id, '_slim_snippets_error' );
 
-		if ( 'single-use' === $scope ) {
-			return array( 'ran', $output );
-		}
+	if ( 'single-use' === $scope ) {
+		return array( 'ran', $output );
 	}
 
 	slim_snippets_set_status( $id, 'publish' );
-	return array( 'ok', '' );
+	return array( 'ok', $warning );
 }
 
 /**
@@ -612,6 +666,35 @@ function slim_snippets_rebuild() {
 	}
 	update_option( 'slim_snippets_active', $active, true );
 }
+
+/**
+ * Title given to a snippet saved without one.
+ *
+ * @param int $id Snippet ID.
+ * @return string For example "Snippet 12".
+ */
+function slim_snippets_default_title( $id ) {
+	/* translators: %d: snippet ID */
+	return sprintf( __( 'Snippet %d', 'slim-snippets' ), $id );
+}
+
+// A snippet saved without a title (edit screen, WP-CLI, import, migration)
+// is named after its ID, so lists and notices can tell it apart. The ID is
+// only known after the insert, so the title is set here, before the edit
+// screen's activation notices (priority 10) name the snippet.
+add_action(
+	'save_post_slim_snippet',
+	function ( $id, $post ) {
+		global $wpdb;
+		if ( '' !== trim( $post->post_title ) || 'auto-draft' === $post->post_status ) {
+			return;
+		}
+		$wpdb->update( $wpdb->posts, array( 'post_title' => slim_snippets_default_title( $id ) ), array( 'ID' => $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Avoids a second save and its hooks; cache cleared below.
+		clean_post_cache( $id );
+	},
+	5,
+	2
+);
 
 add_filter( 'wp_insert_post_data', 'slim_snippets_insert_data', 10, 3 );
 

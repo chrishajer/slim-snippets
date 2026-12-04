@@ -757,4 +757,64 @@ if ( $ms_live ) {
 	);
 }
 
+// 31. HTML snippets skip the PHP checks and print as is. CSS and JavaScript
+// that start with an HTML tag (after any HTML comments) stay inactive; a tag
+// later in the code is fine. Active HTML snippets from the free Code Snippets
+// plugin, which runs them, are copied active.
+$html_code     = "<!-- slim check -->\n<meta name=\"slim-check\" content=\"1\">";
+$html          = $make( $html_code, 'head-content' );
+$html_state    = slim_snippets_activate( $html )[0];
+ob_start();
+slim_snippets_print( $html, 'head-content', $html_code );
+$html_out      = ob_get_clean();
+$tagged        = array(
+	$make( "<!-- Google tag -->\n<script>void 0;</script>", 'site-head-js' ),
+	$make( '<style>body{}</style>', 'site-css' ),
+	$make( "void '<script src=\"x.js\"></script>';", 'site-footer-js' ),
+	$make( "<!-- note -->\nbody { color: inherit; }", 'admin-css' ),
+);
+$tagged_states = array_map( fn( $id ) => slim_snippets_activate( $id )[0], $tagged );
+// Re-saving a snippet that was already active keeps it active, with a warning.
+$resaved       = $make( '<style>body{}</style>', 'site-css' );
+$resave        = slim_snippets_activate( $resaved, true );
+$tag_migrate   = array_values( slim_snippets_cs_check( array( $make( '<script>void 0;</script>', 'site-footer-js' ), $make( '<p>hi</p>', 'body-content' ) ) ) );
+$html_plan     = slim_snippets_cs_plan( array( array_merge( $cs_row( 'cs html', '<meta name="slim-check-cs">', 1 ), array( 'scope' => 'footer-content' ) ) ), false );
+$check(
+	'ok' === $html_state && "\n$html_code\n" === $html_out
+	&& array( 'error', 'error', 'ok', 'ok' ) === $tagged_states
+	&& 'draft' === get_post_status( $tagged[0] ) && false !== strpos( get_post_meta( $tagged[0], '_slim_snippets_error', true ), 'HTML scope' )
+	&& 'active' === $html_plan[0]['result'] && ! $html_plan[0]['free_asset']
+	&& 'ok' === $resave[0] && false !== strpos( $resave[1], 'HTML scope' ) && 'publish' === get_post_status( $resaved )
+	&& false !== strpos( $tag_migrate[0], 'HTML scope' ) && '' === $tag_migrate[1],
+	'HTML snippets print as is; CSS/JS starting with a tag stay inactive unless already active; migration checks tags too; free HTML copied active: ' . wp_json_encode( array( $html_state, $tagged_states, $resave, $tag_migrate, $html_plan[0]['result'] ) )
+);
+
+// 32. The redeclare error says how to fix it.
+$hint    = slim_snippets_redeclared( 'function wp_die() {}' );
+$cs_hint = slim_snippets_cs_check( array( $make( 'function slim_check_cs_taken() {}' ) ) );
+$cs_hint = reset( $cs_hint );
+$check(
+	false !== strpos( $hint, 'Cannot redeclare function wp_die()' ) && false !== strpos( $hint, 'function_exists()' ) && false !== strpos( $cs_hint, 'function_exists()' ),
+	"redeclare error has a fix, also when migrating ($hint | $cs_hint)"
+);
+
+// 33. A snippet saved without a title is named "Snippet <ID>" (new, updated,
+// or imported); a title is kept. Migration still sees an auto-named snippet
+// as the copy of an untitled Code Snippets snippet with the same code.
+$untitled = $make( '// slim check untitled', 'global', array( 'post_title' => '' ) );
+$titled   = $make( '// slim check titled' );
+wp_update_post( array( 'ID' => $titled, 'post_title' => '' ) );
+$kept     = $make( '// slim check kept' );
+wp_update_post( array( 'ID' => $kept, 'post_content' => '// slim check kept 2' ) );
+slim_snippets_import_snippet( array( 'name' => '', 'code' => '// slim check imported untitled', 'scope' => 'global' ) );
+$imported    = $latest();
+$slim_made[] = $imported;
+$named_plan  = slim_snippets_cs_plan( array( $cs_row( '', '// slim check untitled', 0 ) ) );
+$titles      = array_map( 'get_the_title', array( $untitled, $titled, $kept, $imported ) );
+$check(
+	array( "Snippet $untitled", "Snippet $titled", 'slim check', "Snippet $imported" ) === $titles
+	&& 'skip' === $named_plan[0]['result'],
+	'untitled snippets named after their ID; migration matches them: ' . wp_json_encode( array( $titles, $named_plan[0]['result'], $named_plan[0]['note'] ) )
+);
+
 echo $slim_fail ? "\n$slim_fail FAILED\n" : "\nALL PASSED\n";

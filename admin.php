@@ -33,6 +33,9 @@ function slim_snippets_scopes() {
 		'admin-css'      => __( 'CSS: admin', 'slim-snippets' ),
 		'site-head-js'   => __( 'JS: front-end head', 'slim-snippets' ),
 		'site-footer-js' => __( 'JS: front-end footer', 'slim-snippets' ),
+		'head-content'   => __( 'HTML: front-end head', 'slim-snippets' ),
+		'body-content'   => __( 'HTML: front-end body open', 'slim-snippets' ),
+		'footer-content' => __( 'HTML: front-end footer', 'slim-snippets' ),
 	);
 }
 
@@ -73,6 +76,18 @@ function slim_snippets_notice( $type, $message, $detail = '', $items = array() )
 }
 
 /**
+ * A snippet's name for notices. A snippet saved before untitled snippets got
+ * a title has none, so it gets the same title here.
+ *
+ * @param int $id Snippet ID.
+ * @return string
+ */
+function slim_snippets_name( $id ) {
+	$name = get_post_field( 'post_title', $id );
+	return '' === $name ? slim_snippets_default_title( $id ) : $name;
+}
+
+/**
  * Turn an activation result into notices.
  *
  * @param int   $id     Snippet ID.
@@ -81,8 +96,7 @@ function slim_snippets_notice( $type, $message, $detail = '', $items = array() )
  */
 function slim_snippets_report( $id, $result ) {
 	list( $state, $text ) = $result;
-	$name                 = get_post_field( 'post_title', $id );
-	$name                 = '' === $name ? '#' . $id : $name;
+	$name                 = slim_snippets_name( $id );
 
 	if ( 'error' === $state ) {
 		/* translators: 1: snippet name, 2: error message */
@@ -90,6 +104,9 @@ function slim_snippets_report( $id, $result ) {
 	} elseif ( 'ran' === $state ) {
 		/* translators: %s: snippet name */
 		slim_snippets_notice( 'success', sprintf( __( '"%s" ran once and stays inactive.', 'slim-snippets' ), $name ), $text );
+	} elseif ( $text ) {
+		/* translators: 1: snippet name, 2: warning */
+		slim_snippets_notice( 'warning', sprintf( __( '"%1$s" is still active, but: %2$s', 'slim-snippets' ), $name, $text ) );
 	}
 	return 'ok' === $state;
 }
@@ -134,7 +151,7 @@ function slim_snippets_admin_notices() {
 			update_post_meta( $id, '_slim_snippets_error', __( 'Fatal error while activating; left inactive. See the PHP error log.', 'slim-snippets' ) );
 		}
 		/* translators: %s: snippet name */
-		slim_snippets_notice( 'error', sprintf( __( '"%s" caused a fatal error while activating and was left inactive.', 'slim-snippets' ), get_post_field( 'post_title', $id ) ), get_post_meta( $id, '_slim_snippets_error', true ) );
+		slim_snippets_notice( 'error', sprintf( __( '"%s" caused a fatal error while activating and was left inactive.', 'slim-snippets' ), slim_snippets_name( $id ) ), get_post_meta( $id, '_slim_snippets_error', true ) );
 	}
 
 	$key     = 'slim_snippets_notices_' . get_current_user_id();
@@ -224,7 +241,9 @@ add_action(
 		$desc = $raw->post_excerpt;
 		?>
 		<div id="slim-snippets-editor">
-			<p><label for="slim-snippets-code"><strong><?php esc_html_e( 'Code', 'slim-snippets' ); ?></strong></label></p>
+			<p><label for="slim-snippets-code" id="slim-snippets-code-label"><strong><?php esc_html_e( 'Code', 'slim-snippets' ); ?></strong></label></p>
+			<?php // Shown by the code editor script: the plain textarea needs no keyboard help. ?>
+			<p id="slim-snippets-code-help" class="description" hidden><?php esc_html_e( 'In the code editor, the Tab key enters a tab character. To move out of the editor, press the Esc key and then the Tab key. To save, press Ctrl+S (Command+S on a Mac).', 'slim-snippets' ); ?> <span id="slim-snippets-tag-help"></span></p>
 			<textarea id="slim-snippets-code" name="content" class="widefat code" rows="20" spellcheck="false"><?php echo esc_textarea( $code ); ?></textarea>
 			<p><label for="slim-snippets-desc"><strong><?php esc_html_e( 'Description', 'slim-snippets' ); ?></strong></label></p>
 			<textarea id="slim-snippets-desc" name="excerpt" class="widefat" rows="7"><?php echo esc_textarea( $desc ); ?></textarea>
@@ -257,15 +276,15 @@ function slim_snippets_box( $post ) {
 	</p>
 	<p>
 		<label for="slim-snippets-priority"><strong><?php esc_html_e( 'Priority', 'slim-snippets' ); ?></strong></label><br>
-		<input type="number" id="slim-snippets-priority" name="menu_order" value="<?php echo esc_attr( $priority ); ?>" min="0" step="1" class="small-text">
-		<span class="description"><?php esc_html_e( 'Lower runs sooner.', 'slim-snippets' ); ?></span>
+		<input type="number" id="slim-snippets-priority" name="menu_order" value="<?php echo esc_attr( $priority ); ?>" min="0" step="1" class="small-text" aria-describedby="slim-snippets-priority-desc">
+		<span class="description" id="slim-snippets-priority-desc"><?php esc_html_e( 'Lower runs sooner.', 'slim-snippets' ); ?></span>
 	</p>
 	<p>
 		<?php esc_html_e( 'Status:', 'slim-snippets' ); ?>
 		<strong><?php echo $active ? esc_html__( 'Active', 'slim-snippets' ) : esc_html__( 'Inactive', 'slim-snippets' ); ?></strong>
 	</p>
 	<?php if ( $error ) : ?>
-		<div class="notice notice-error inline"><p><?php echo esc_html( $error ); ?></p></div>
+		<div class="notice notice-error inline" id="slim-snippets-error"><p><?php echo esc_html( $error ); ?></p></div>
 	<?php endif; ?>
 	<p>
 		<button type="submit" name="slim_snippets_action" value="save" class="button"><?php esc_html_e( 'Save', 'slim-snippets' ); ?></button>
@@ -340,7 +359,7 @@ add_action(
 		}
 		// Only say so when the status changed; re-saving an active snippet just says "Snippet saved".
 		if ( $pending['activate'] ) {
-			if ( slim_snippets_report( $id, slim_snippets_activate( $id ) ) && ! $pending['was_active'] ) {
+			if ( slim_snippets_report( $id, slim_snippets_activate( $id, $pending['was_active'] ) ) && ! $pending['was_active'] ) {
 				slim_snippets_notice( 'success', __( 'Snippet is active.', 'slim-snippets' ) );
 			}
 		} elseif ( $pending['was_active'] ) {
@@ -371,22 +390,58 @@ add_action(
 			'code-editor',
 			sprintf(
 				'jQuery( function ( $ ) {
-					var modes = { "site-css": "css", "admin-css": "css", "site-head-js": "javascript", "site-footer-js": "javascript" };
-					var editor = wp.codeEditor.initialize( "slim-snippets-code", %1$s ).codemirror;
+					var modes = { "site-css": "css", "admin-css": "css", "site-head-js": "javascript", "site-footer-js": "javascript", "head-content": "htmlmixed", "body-content": "htmlmixed", "footer-content": "htmlmixed" };
+					var settings = %1$s;
+					// Esc then Tab (or Shift+Tab) leaves the editor. Core\'s defaults do nothing,
+					// which would trap keyboard users inside it.
+					settings.onTabNext = function () { $( "#slim-snippets-desc" ).trigger( "focus" ); };
+					settings.onTabPrevious = function () { $( "#title" ).trigger( "focus" ); };
+					var editor = wp.codeEditor.initialize( "slim-snippets-code", settings ).codemirror;
+					// Name and describe the editor for screen readers, as core\'s file editors do.
+					$( "#slim-snippets-code-help" ).prop( "hidden", false );
+					$( editor.display.lineDiv ).attr( {
+						role: "textbox",
+						"aria-multiline": "true",
+						"aria-labelledby": "slim-snippets-code-label",
+						"aria-describedby": "slim-snippets-code-help" + ( $( "#slim-snippets-error" ).length ? " slim-snippets-error" : "" )
+					} );
+					$( "#slim-snippets-code-label" ).on( "click", function () { editor.focus(); } );
+					// Ctrl+S or Cmd+S in the editor clicks Save instead of opening the browser\'s Save Page dialog.
+					var save = function () { $( "#submitdiv button[value=save]" ).trigger( "click" ); };
+					editor.addKeyMap( { "Ctrl-S": save, "Cmd-S": save } );
 					var labels = %2$s;
+					// CSS and JavaScript are printed inside a <style> or <script> tag. Show
+					// that tag above and below the editor, so it is not pasted in as well.
+					// Screen readers skip the lines and get the help sentence instead.
+					var tags = %3$s;
+					var wrap = $( editor.getWrapperElement() );
+					var open = $( "<div class=\"slim-snippets-tag\" dir=\"ltr\" aria-hidden=\"true\"></div>" ).insertBefore( wrap );
+					var close = $( "<div class=\"slim-snippets-tag\" dir=\"ltr\" aria-hidden=\"true\"></div>" ).insertAfter( wrap );
 					var scope = $( "#slim-snippets-scope" );
 					function sync() {
-						editor.setOption( "mode", modes[ scope.val() ] || "text/x-php" );
+						var mode = modes[ scope.val() ];
+						var tag = tags[ mode ] || [ "", "", "" ];
+						editor.setOption( "mode", mode || "text/x-php" );
+						open.text( tag[0] ).prop( "hidden", ! tag[0] );
+						close.text( tag[1] ).prop( "hidden", ! tag[1] );
+						$( "#slim-snippets-tag-help" ).text( tag[2] );
 						$( "#submitdiv button[value=activate]" ).text( labels[ "single-use" === scope.val() ? 1 : 0 ] );
 					}
 					scope.on( "change", sync );
 					sync();
 				} );',
 				wp_json_encode( $settings ),
-				wp_json_encode( array( __( 'Save & Activate', 'slim-snippets' ), __( 'Save & Run Once', 'slim-snippets' ) ) )
+				wp_json_encode( array( __( 'Save & Activate', 'slim-snippets' ), __( 'Save & Run Once', 'slim-snippets' ) ) ),
+				// wp_json_encode() writes "</" as "<\/", so the tags cannot end this inline script.
+				wp_json_encode(
+					array(
+						'css'        => array( '<style>', '</style>', __( 'Slim Snippets adds the <style> and </style> tags around this code.', 'slim-snippets' ) ),
+						'javascript' => array( '<script>', '</script>', __( 'Slim Snippets adds the <script> and </script> tags around this code.', 'slim-snippets' ) ),
+					)
+				)
 			)
 		);
-		wp_add_inline_style( 'code-editor', '#slim-snippets-editor{margin-top:1em}#slim-snippets-editor .CodeMirror{height:60vh;min-height:300px;border:1px solid #c3c4c7}' );
+		wp_add_inline_style( 'code-editor', '#slim-snippets-editor{margin-top:1em}#slim-snippets-editor .CodeMirror{height:60vh;min-height:300px;border:1px solid #c3c4c7}#slim-snippets-editor .CodeMirror-focused{border-color:#2271b1;box-shadow:0 0 0 1px #2271b1;outline:2px solid transparent}#slim-snippets-editor .slim-snippets-tag{margin:4px 0;font-family:Consolas,Monaco,monospace;color:#646970}' );
 	}
 );
 
@@ -511,7 +566,7 @@ function slim_snippets_status_cell( $post ) {
 	if ( 'trash' === $post->post_status ) {
 		return;
 	}
-	$name   = '' === $post->post_title ? '#' . $post->ID : $post->post_title;
+	$name   = slim_snippets_name( $post->ID );
 	$active = 'publish' === $post->post_status;
 
 	if ( ! $active && 'single-use' === slim_snippets_scope( $post->ID ) ) {
@@ -569,6 +624,12 @@ add_action(
 
 		// Status toggle: grey when inactive, blue when active, red after an error.
 		wp_add_inline_style( 'wp-admin', '.column-slim_status{width:8em}.slim-toggle{display:inline-flex;align-items:center;gap:6px;color:#50575e;text-decoration:none}.slim-toggle.is-on{color:#1d2327}.slim-toggle-track{position:relative;flex:none;width:28px;height:16px;border-radius:8px;background:#8c8f94}.slim-toggle-track::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff}.is-on .slim-toggle-track{background:#2271b1}.is-on .slim-toggle-track::after{left:14px}.has-error .slim-toggle-track{background:#d63638}.slim-toggle:hover .slim-toggle-track{filter:brightness(.85)}' );
+
+		// High Contrast mode would paint the track and knob in the page color; draw them in system colors.
+		wp_add_inline_style( 'wp-admin', '@media (forced-colors:active){.slim-toggle-track{forced-color-adjust:none;background:Canvas;outline:1px solid CanvasText}.slim-toggle-track::after{background:CanvasText}.is-on .slim-toggle-track{background:Highlight;outline-color:Highlight}.is-on .slim-toggle-track::after{background:HighlightText}}' );
+
+		// On small screens core labels each cell with its column name, placed for cells after Name only; the toggle already says Active or Inactive.
+		wp_add_inline_style( 'wp-admin', '@media screen and (max-width:782px){#the-list td.column-slim_status::before{content:none}}' );
 	}
 );
 
@@ -785,7 +846,12 @@ add_filter(
 		}
 
 		// Activate and Deactivate are the toggle in the Status column.
-		$export = sprintf( '<a href="%s">%s</a>', esc_url( slim_snippets_action_url( 'export', $post->ID ) ), esc_html__( 'Export', 'slim-snippets' ) );
+		$export = sprintf(
+			'<a href="%s">%s<span class="screen-reader-text"> "%s"</span></a>',
+			esc_url( slim_snippets_action_url( 'export', $post->ID ) ),
+			esc_html__( 'Export', 'slim-snippets' ),
+			esc_html( slim_snippets_name( $post->ID ) )
+		);
 
 		return array( 'slim_export' => $export ) + $actions;
 	},
@@ -862,27 +928,38 @@ function slim_snippets_do_action( $action, $ids ) {
 			slim_snippets_download( $ids );
 			break;
 
+		// One snippet is named in the notice, so a screen reader user hears which one changed.
 		case 'slim_snippets_activate':
-			$done = 0;
+			$done = array();
 			foreach ( $ids as $id ) {
-				$done += (int) slim_snippets_report( $id, slim_snippets_activate( $id ) );
+				if ( slim_snippets_report( $id, slim_snippets_activate( $id ) ) ) {
+					$done[] = $id;
+				}
 			}
-			if ( $done ) {
+			if ( 1 === count( $done ) ) {
+				/* translators: %s: snippet name */
+				slim_snippets_notice( 'success', sprintf( __( '"%s" is now active.', 'slim-snippets' ), slim_snippets_name( $done[0] ) ) );
+			} elseif ( $done ) {
 				/* translators: %d: number of snippets */
-				slim_snippets_notice( 'success', sprintf( _n( '%d snippet activated.', '%d snippets activated.', $done, 'slim-snippets' ), $done ) );
+				slim_snippets_notice( 'success', sprintf( _n( '%d snippet activated.', '%d snippets activated.', count( $done ), 'slim-snippets' ), count( $done ) ) );
 			}
 			break;
 
 		case 'slim_snippets_deactivate':
-			$done = 0;
+			$done = array();
 			foreach ( $ids as $id ) {
 				if ( 'publish' === get_post_status( $id ) && 'slim_snippet' === get_post_type( $id ) ) {
 					slim_snippets_set_status( $id, 'draft' );
-					++$done;
+					$done[] = $id;
 				}
 			}
-			/* translators: %d: number of snippets */
-			slim_snippets_notice( 'success', sprintf( _n( '%d snippet deactivated.', '%d snippets deactivated.', $done, 'slim-snippets' ), $done ) );
+			if ( 1 === count( $done ) ) {
+				/* translators: %s: snippet name */
+				slim_snippets_notice( 'success', sprintf( __( '"%s" is now inactive.', 'slim-snippets' ), slim_snippets_name( $done[0] ) ) );
+			} else {
+				/* translators: %d: number of snippets */
+				slim_snippets_notice( 'success', sprintf( _n( '%d snippet deactivated.', '%d snippets deactivated.', count( $done ), 'slim-snippets' ), count( $done ) ) );
+			}
 			break;
 	}
 }
@@ -1097,7 +1174,7 @@ function slim_snippets_import_files( $files, $status, $activate = true ) {
 			$wanted = $activate && ! $cond && ( 'active' === $status || ( 'keep' === $status && ! empty( $snippet['active'] ) ) );
 			if ( $cond ) {
 				/* translators: %s: snippet name */
-				$notes[] = sprintf( __( '"%s": inactive, because it used a Code Snippets condition', 'slim-snippets' ), get_the_title( $id ) );
+				$notes[] = sprintf( __( '"%s": inactive, because it used a Code Snippets condition', 'slim-snippets' ), slim_snippets_name( $id ) );
 			}
 			if ( $wanted && 'single-use' !== slim_snippets_scope( $id ) ) {
 				$queue[] = $id;
@@ -1115,7 +1192,7 @@ function slim_snippets_import_files( $files, $status, $activate = true ) {
 		} else {
 			++$counts['failed']; // Imported, but left inactive.
 			/* translators: 1: snippet name, 2: error message */
-			$notes[] = sprintf( __( '"%1$s" left inactive: %2$s', 'slim-snippets' ), get_the_title( $id ), $text );
+			$notes[] = sprintf( __( '"%1$s" left inactive: %2$s', 'slim-snippets' ), slim_snippets_name( $id ), $text );
 		}
 	}
 	return array( $counts, array_filter( $notes ) );
@@ -1175,8 +1252,8 @@ function slim_snippets_settings_page() {
 				<tr>
 					<th scope="row"><?php esc_html_e( 'Clean up', 'slim-snippets' ); ?></th>
 					<td>
-						<label><input type="checkbox" name="slim_snippets_delete_data" value="1"<?php checked( (bool) get_option( 'slim_snippets_delete_data' ) ); ?>> <?php esc_html_e( 'Delete all snippets and tags when the plugin is deleted', 'slim-snippets' ); ?></label>
-						<p class="description">
+						<label><input type="checkbox" name="slim_snippets_delete_data" value="1"<?php checked( (bool) get_option( 'slim_snippets_delete_data' ) ); ?> aria-describedby="slim-snippets-delete-data-desc<?php echo is_multisite() ? ' slim-snippets-delete-data-site' : ''; ?>"> <?php esc_html_e( 'Delete all snippets and tags when the plugin is deleted', 'slim-snippets' ); ?></label>
+						<p class="description" id="slim-snippets-delete-data-desc">
 							<?php
 							echo wp_kses_post(
 								sprintf(
@@ -1188,7 +1265,7 @@ function slim_snippets_settings_page() {
 							?>
 						</p>
 						<?php if ( is_multisite() ) : ?>
-							<p class="description"><?php esc_html_e( 'This applies to this site only.', 'slim-snippets' ); ?></p>
+							<p class="description" id="slim-snippets-delete-data-site"><?php esc_html_e( 'This applies to this site only.', 'slim-snippets' ); ?></p>
 						<?php endif; ?>
 					</td>
 				</tr>
@@ -1222,11 +1299,13 @@ function slim_snippets_import_page() {
 			<style>
 				/* The whole input is the drop zone; the browse button looks like a WP .button. */
 				#slim-snippets-files{box-sizing:border-box;width:100%;max-width:600px;padding:48px 24px;border:2px dashed #c3c4c7;border-radius:4px;background:#fff;cursor:pointer}
-				#slim-snippets-files:hover,#slim-snippets-files:focus{border-color:#2271b1;outline:0}
+				#slim-snippets-files:hover,#slim-snippets-files:focus{border-color:#2271b1}
+				/* A transparent outline still shows in High Contrast mode, where border colors are replaced. */
+				#slim-snippets-files:focus{box-shadow:0 0 0 1px #2271b1;outline:2px solid transparent}
 				#slim-snippets-files::file-selector-button{margin-right:10px;padding:0 10px;min-height:30px;font-size:13px;line-height:2.15384615;color:#2271b1;background:#f6f7f7;border:1px solid #2271b1;border-radius:3px;cursor:pointer}
 				#slim-snippets-files::file-selector-button:hover{color:#0a4b78;background:#f0f0f1;border-color:#0a4b78}
 			</style>
-			<p><label for="slim-snippets-files" class="screen-reader-text"><?php esc_html_e( 'JSON files to import', 'slim-snippets' ); ?></label><input type="file" id="slim-snippets-files" name="slim_snippets_files[]" accept=".json,application/json" multiple required></p>
+			<p><label for="slim-snippets-files"><strong><?php esc_html_e( 'JSON files to import', 'slim-snippets' ); ?></strong></label><br><input type="file" id="slim-snippets-files" name="slim_snippets_files[]" accept=".json,application/json" multiple required></p>
 			<fieldset>
 				<legend><strong><?php esc_html_e( 'Status after import', 'slim-snippets' ); ?></strong></legend>
 				<?php
@@ -1272,7 +1351,7 @@ function slim_snippets_import_page() {
 
 		<h2 id="export"><?php esc_html_e( 'Export', 'slim-snippets' ); ?></h2>
 		<ul class="ul-disc">
-			<li><?php esc_html_e( 'To export one snippet, hover over it on the All Snippets screen and click Export under its name.', 'slim-snippets' ); ?></li>
+			<li><?php esc_html_e( 'To export one snippet, go to the All Snippets screen, hover over the snippet or tab to it, and click Export under its name.', 'slim-snippets' ); ?></li>
 			<li><?php esc_html_e( 'To export several snippets, select them on the All Snippets screen, choose Export from the Bulk actions menu, and click Apply.', 'slim-snippets' ); ?></li>
 			<li><?php esc_html_e( 'To export every snippet that is not in the Trash, click Export All Snippets below.', 'slim-snippets' ); ?></li>
 		</ul>
@@ -1390,6 +1469,11 @@ function slim_snippets_cs_plan( $rows = null, $pro = null ) {
 	$key_of = fn( $name, $code ) => $name . "\0" . trim( str_replace( array( "\r\n", "\r" ), "\n", $code ) );
 	foreach ( $posts as $post ) {
 		$have[ $key_of( $post->post_title, $post->post_content ) ] = $post;
+		// An untitled snippet was saved as "Snippet <ID>": it is still a copy of
+		// an untitled Code Snippets snippet with the same code.
+		if ( slim_snippets_default_title( $post->ID ) === $post->post_title ) {
+			$have[ $key_of( '', $post->post_content ) ] = $post;
+		}
 	}
 	// A network-active Code Snippets is not deactivated here, so nothing may be activated.
 	$can_activate = ! defined( 'CODE_SNIPPETS_FILE' ) || ! is_plugin_active_for_network( plugin_basename( CODE_SNIPPETS_FILE ) );
@@ -1401,7 +1485,8 @@ function slim_snippets_cs_plan( $rows = null, $pro = null ) {
 	foreach ( (array) $rows as $row ) {
 		$name     = sanitize_text_field( $row['name'] );
 		$status   = (int) $row['active'] < 0 ? 'trash' : ( (int) $row['active'] ? 'active' : 'inactive' );
-		$free_css = ! $pro && 'active' === $status && isset( SLIM_SNIPPETS_OUTPUT_HOOKS[ $row['scope'] ] );
+		// HTML snippets are not Pro-only: the free plugin runs them too.
+		$free_css = ! $pro && 'active' === $status && isset( SLIM_SNIPPETS_OUTPUT_HOOKS[ $row['scope'] ] ) && ! slim_snippets_is_html( $row['scope'] );
 		$cond     = slim_snippets_has_condition( $row );
 		$active   = $can_activate && 'active' === $status && 'single-use' !== $row['scope'] && ! $free_css && ! $cond;
 		$key      = $key_of( $name, $row['code'] );
@@ -1647,7 +1732,8 @@ function slim_snippets_cs_embed_lines( $embeds ) {
  * copies skip the test run and function_exists(): Code Snippets already ran
  * the same code in this request, so those would always fail. What is checked
  * is that the code parses and declares nothing that an active Slim Snippets
- * snippet, or an earlier copy in the list, already declares.
+ * snippet, or an earlier copy in the list, already declares, and that CSS or
+ * JavaScript does not start with an HTML tag.
  *
  * @param int[] $ids Snippet IDs, in activation order.
  * @return array<int, string> ID => error, '' when it can be activated.
@@ -1661,15 +1747,15 @@ function slim_snippets_cs_check( $ids ) {
 	}
 	$errors = array();
 	foreach ( $ids as $id ) {
-		$error = '';
-		if ( slim_snippets_is_php( slim_snippets_scope( $id ) ) ) {
-			$code  = get_post_field( 'post_content', $id );
+		$scope = slim_snippets_scope( $id );
+		$code  = get_post_field( 'post_content', $id );
+		$error = slim_snippets_tag_error( $scope, $code );
+		if ( slim_snippets_is_php( $scope ) ) {
 			$error = slim_snippets_lint( $code );
 			$found = $error ? array() : slim_snippets_declarations( $code );
 			$clash = array_intersect_key( $found, $taken );
 			if ( $clash ) {
-				/* translators: %s: for example "function my_helper()" or "class My_Class" */
-				$error = sprintf( __( 'Cannot redeclare %s: it already exists in another snippet, a plugin, or the theme', 'slim-snippets' ), reset( $clash ) );
+				$error = slim_snippets_redeclare_error( reset( $clash ) );
 			} else {
 				$taken += $found;
 			}
@@ -1925,7 +2011,7 @@ add_action(
 			} else {
 				++$counts['inactive'];
 				if ( $item['conditional'] ) {
-					$conds[] = array( '"' . get_the_title( $id ) . '"', (string) get_edit_post_link( $id, 'raw' ) );
+					$conds[] = array( '"' . slim_snippets_name( $id ) . '"', (string) get_edit_post_link( $id, 'raw' ) );
 				}
 			}
 		}
@@ -1937,7 +2023,7 @@ add_action(
 			update_post_meta( $id, '_slim_snippets_error', $error );
 			++$counts['failed']; // Copied, but left inactive.
 			/* translators: 1: snippet name, 2: error message */
-			$failed[] = array( sprintf( __( '"%1$s": %2$s', 'slim-snippets' ), get_the_title( $id ), $error ), (string) get_edit_post_link( $id, 'raw' ) );
+			$failed[] = array( sprintf( __( '"%1$s": %2$s', 'slim-snippets' ), slim_snippets_name( $id ), $error ), (string) get_edit_post_link( $id, 'raw' ) );
 		}
 		$file = plugin_basename( CODE_SNIPPETS_FILE );
 		if ( ! is_plugin_active_for_network( $file ) ) {
