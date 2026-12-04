@@ -387,6 +387,21 @@ add_action(
 		// Snippet box reuses. Give it the padding the other boxes have.
 		wp_add_inline_style( 'wp-admin', '#poststuff #submitdiv .inside{margin:6px 0 0;padding:0 12px 12px}' );
 
+		// Name the button after the scope. Not in the code editor script below,
+		// which does not load when the user turned syntax highlighting off.
+		wp_add_inline_script(
+			'post',
+			sprintf(
+				'jQuery( function ( $ ) {
+					var labels = %s, scope = $( "#slim-snippets-scope" );
+					function label() { $( "#submitdiv button[value=activate]" ).text( labels[ "single-use" === scope.val() ? 1 : 0 ] ); }
+					scope.on( "change", label );
+					label();
+				} );',
+				wp_json_encode( array( __( 'Activate', 'slim-snippets' ), __( 'Run Once', 'slim-snippets' ) ) )
+			)
+		);
+
 		$settings = wp_enqueue_code_editor( array( 'type' => 'text/x-php' ) );
 		if ( false === $settings ) {
 			return; // The user turned syntax highlighting off: plain textarea.
@@ -414,11 +429,10 @@ add_action(
 					// Ctrl+S or Cmd+S in the editor clicks Save instead of opening the browser\'s Save Page dialog.
 					var save = function () { $( "#submitdiv button[value=save]" ).trigger( "click" ); };
 					editor.addKeyMap( { "Ctrl-S": save, "Cmd-S": save } );
-					var labels = %2$s;
 					// CSS and JavaScript are printed inside a <style> or <script> tag. Show
 					// that tag above and below the editor, so it is not pasted in as well.
 					// Screen readers skip the lines and get the help sentence instead.
-					var tags = %3$s;
+					var tags = %2$s;
 					var wrap = $( editor.getWrapperElement() );
 					var open = $( "<div class=\"slim-snippets-tag\" dir=\"ltr\" aria-hidden=\"true\"></div>" ).insertBefore( wrap );
 					var close = $( "<div class=\"slim-snippets-tag\" dir=\"ltr\" aria-hidden=\"true\"></div>" ).insertAfter( wrap );
@@ -430,13 +444,11 @@ add_action(
 						open.text( tag[0] ).prop( "hidden", ! tag[0] );
 						close.text( tag[1] ).prop( "hidden", ! tag[1] );
 						$( "#slim-snippets-tag-help" ).text( tag[2] );
-						$( "#submitdiv button[value=activate]" ).text( labels[ "single-use" === scope.val() ? 1 : 0 ] );
 					}
 					scope.on( "change", sync );
 					sync();
 				} );',
 				wp_json_encode( $settings ),
-				wp_json_encode( array( __( 'Activate', 'slim-snippets' ), __( 'Run Once', 'slim-snippets' ) ) ),
 				// wp_json_encode() writes "</" as "<\/", so the tags cannot end this inline script.
 				wp_json_encode(
 					array(
