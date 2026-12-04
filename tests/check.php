@@ -892,9 +892,10 @@ $check(
 );
 
 // 37. Saving an active snippet after switching its scope to run once saves it
-// inactive without running it. Only Run Once runs it.
+// inactive without running it, and the notice says to click Run Once.
 $to_once = $make( "\$GLOBALS['slim_check_to_once'] = true;" );
 slim_snippets_set_status( $to_once, 'publish' );
+delete_transient( 'slim_snippets_notices_' . get_current_user_id() );
 $_POST = array(
 	'slim_snippets_nonce'  => wp_create_nonce( 'slim_snippets_save' ),
 	'post_ID'              => $to_once,
@@ -902,10 +903,12 @@ $_POST = array(
 	'slim_snippets_scope'  => 'single-use',
 );
 wp_update_post( array( 'ID' => $to_once ) );
-$_POST = array();
+$_POST      = array();
+$once_notes = wp_list_pluck( (array) get_transient( 'slim_snippets_notices_' . get_current_user_id() ), 1 );
 $check(
-	'draft' === get_post_status( $to_once ) && ! $in_index( $to_once ) && empty( $GLOBALS['slim_check_to_once'] ) && 'single-use' === slim_snippets_scope( $to_once ),
-	'saving an active snippet switched to run once does not run it: ' . wp_json_encode( array( get_post_status( $to_once ), ! empty( $GLOBALS['slim_check_to_once'] ) ) )
+	'draft' === get_post_status( $to_once ) && ! $in_index( $to_once ) && empty( $GLOBALS['slim_check_to_once'] ) && 'single-use' === slim_snippets_scope( $to_once )
+	&& array( 'Snippet is inactive. Click Run Once to run it.' ) === $once_notes,
+	'saving an active snippet switched to run once does not run it: ' . wp_json_encode( array( get_post_status( $to_once ), ! empty( $GLOBALS['slim_check_to_once'] ), $once_notes ) )
 );
 
 echo $slim_fail ? "\n$slim_fail FAILED\n" : "\nALL PASSED\n";

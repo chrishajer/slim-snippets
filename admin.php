@@ -368,7 +368,8 @@ add_action(
 				slim_snippets_notice( 'success', __( 'Snippet is active.', 'slim-snippets' ) );
 			}
 		} elseif ( $pending['was_active'] ) {
-			slim_snippets_notice( 'success', __( 'Snippet is inactive.', 'slim-snippets' ) );
+			// Saving after a switch to run once stores it inactive (see wp_insert_post_data above).
+			slim_snippets_notice( 'success', 'single-use' === $scope ? __( 'Snippet is inactive. Click Run Once to run it.', 'slim-snippets' ) : __( 'Snippet is inactive.', 'slim-snippets' ) );
 		}
 	}
 );
