@@ -858,4 +858,21 @@ if ( defined( 'CODE_SNIPPETS_FILE' ) ) {
 	echo "SKIP deactivating Code Snippets: its tables are not here\n";
 }
 
+// 37. Saving an active snippet after switching its scope to run once saves it
+// inactive without running it. Only Run Once runs it.
+$to_once = $make( "\$GLOBALS['slim_check_to_once'] = true;" );
+slim_snippets_set_status( $to_once, 'publish' );
+$_POST = array(
+	'slim_snippets_nonce'  => wp_create_nonce( 'slim_snippets_save' ),
+	'post_ID'              => $to_once,
+	'slim_snippets_action' => 'save',
+	'slim_snippets_scope'  => 'single-use',
+);
+wp_update_post( array( 'ID' => $to_once ) );
+$_POST = array();
+$check(
+	'draft' === get_post_status( $to_once ) && ! $in_index( $to_once ) && empty( $GLOBALS['slim_check_to_once'] ) && 'single-use' === slim_snippets_scope( $to_once ),
+	'saving an active snippet switched to run once does not run it: ' . wp_json_encode( array( get_post_status( $to_once ), ! empty( $GLOBALS['slim_check_to_once'] ) ) )
+);
+
 echo $slim_fail ? "\n$slim_fail FAILED\n" : "\nALL PASSED\n";

@@ -328,9 +328,13 @@ add_filter(
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in slim_snippets_form_ok().
 		$action     = isset( $_POST['slim_snippets_action'] ) ? sanitize_key( wp_unslash( $_POST['slim_snippets_action'] ) ) : 'save';
 		$was_active = 'publish' === get_post_status( $id );
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in slim_snippets_form_ok().
+		$run_once = isset( $_POST['slim_snippets_scope'] ) && 'single-use' === sanitize_key( wp_unslash( $_POST['slim_snippets_scope'] ) );
 
+		// Saving keeps an active snippet active, except after a switch to run once:
+		// that would run the code, so it waits for a click on Run Once.
 		$GLOBALS['slim_snippets_pending'][ $id ] = array(
-			'activate'   => 'activate' === $action || ( 'save' === $action && $was_active ),
+			'activate'   => 'activate' === $action || ( 'save' === $action && $was_active && ! $run_once ),
 			'was_active' => $was_active,
 		);
 
