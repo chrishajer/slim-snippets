@@ -286,16 +286,17 @@ function slim_snippets_box( $post ) {
 	<?php if ( $error ) : ?>
 		<div class="notice notice-error inline" id="slim-snippets-error"><p><?php echo esc_html( $error ); ?></p></div>
 	<?php endif; ?>
+	<?php // Activate, Run Once, and Deactivate save the code too. Save stays the first submit button, because Enter in a field clicks it. ?>
 	<p>
-		<button type="submit" name="slim_snippets_action" value="save" class="button"><?php esc_html_e( 'Save', 'slim-snippets' ); ?></button>
-		<?php if ( $active ) : ?>
-			<button type="submit" name="slim_snippets_action" value="deactivate" class="button"><?php esc_html_e( 'Save & Deactivate', 'slim-snippets' ); ?></button>
-		<?php elseif ( 'single-use' === $scope ) : ?>
-			<button type="submit" name="slim_snippets_action" value="activate" class="button button-primary"><?php esc_html_e( 'Save & Run Once', 'slim-snippets' ); ?></button>
-		<?php else : ?>
-			<button type="submit" name="slim_snippets_action" value="activate" class="button button-primary"><?php esc_html_e( 'Save & Activate', 'slim-snippets' ); ?></button>
+		<button type="submit" name="slim_snippets_action" value="save" class="button<?php echo $active ? ' button-primary' : ''; ?>"><?php esc_html_e( 'Save', 'slim-snippets' ); ?></button>
+		<?php if ( ! $active ) : ?>
+			<button type="submit" name="slim_snippets_action" value="activate" class="button button-primary"><?php echo 'single-use' === $scope ? esc_html__( 'Run Once', 'slim-snippets' ) : esc_html__( 'Activate', 'slim-snippets' ); ?></button>
 		<?php endif; ?>
 	</p>
+	<?php if ( $active ) : ?>
+		<?php // A link, not a button beside Save where Activate was, so it is not clicked out of habit. ?>
+		<p><button type="submit" name="slim_snippets_action" value="deactivate" class="button-link"><?php esc_html_e( 'Deactivate', 'slim-snippets' ); ?></button></p>
+	<?php endif; ?>
 	<?php if ( 'auto-draft' !== $post->post_status ) : ?>
 		<p><a class="submitdelete" style="color:#b32d2e" href="<?php echo esc_url( get_delete_post_link( $post->ID ) ); ?>"><?php esc_html_e( 'Move to Trash', 'slim-snippets' ); ?></a></p>
 	<?php endif; ?>
@@ -431,7 +432,7 @@ add_action(
 					sync();
 				} );',
 				wp_json_encode( $settings ),
-				wp_json_encode( array( __( 'Save & Activate', 'slim-snippets' ), __( 'Save & Run Once', 'slim-snippets' ) ) ),
+				wp_json_encode( array( __( 'Activate', 'slim-snippets' ), __( 'Run Once', 'slim-snippets' ) ) ),
 				// wp_json_encode() writes "</" as "<\/", so the tags cannot end this inline script.
 				wp_json_encode(
 					array(
