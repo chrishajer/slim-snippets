@@ -114,6 +114,8 @@ function slim_snippets_update_check( $update, $plugin_data, $plugin_file ) {
 		'version' => $release['version'],
 		'package' => $release['package'],
 		'url'     => 'https://github.com/' . SLIM_SNIPPETS_REPO,
+		// Shown next to the plugin on Dashboard > Updates.
+		'icons'   => array( 'svg' => plugins_url( 'icon.svg', SLIM_SNIPPETS_FILE ) ),
 	) + $release['compat'];
 }
 
