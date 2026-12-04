@@ -286,18 +286,19 @@ function slim_snippets_box( $post ) {
 	<?php if ( $error ) : ?>
 		<div class="notice notice-error inline" id="slim-snippets-error"><p><?php echo esc_html( $error ); ?></p></div>
 	<?php endif; ?>
+	<?php // Activate, Run Once, and Deactivate save the code too. Save stays the first submit button, because Enter in a field clicks it. ?>
 	<p>
-		<button type="submit" name="slim_snippets_action" value="save" class="button"><?php esc_html_e( 'Save', 'slim-snippets' ); ?></button>
-		<?php if ( $active ) : ?>
-			<button type="submit" name="slim_snippets_action" value="deactivate" class="button"><?php esc_html_e( 'Save & Deactivate', 'slim-snippets' ); ?></button>
-		<?php elseif ( 'single-use' === $scope ) : ?>
-			<button type="submit" name="slim_snippets_action" value="activate" class="button button-primary"><?php esc_html_e( 'Save & Run Once', 'slim-snippets' ); ?></button>
-		<?php else : ?>
-			<button type="submit" name="slim_snippets_action" value="activate" class="button button-primary"><?php esc_html_e( 'Save & Activate', 'slim-snippets' ); ?></button>
+		<button type="submit" name="slim_snippets_action" value="save" class="button<?php echo $active ? ' button-primary' : ''; ?>"><?php esc_html_e( 'Save', 'slim-snippets' ); ?></button>
+		<?php if ( ! $active ) : ?>
+			<button type="submit" name="slim_snippets_action" value="activate" class="button button-primary"><?php echo 'single-use' === $scope ? esc_html__( 'Run Once', 'slim-snippets' ) : esc_html__( 'Activate', 'slim-snippets' ); ?></button>
 		<?php endif; ?>
 	</p>
+	<?php if ( $active ) : ?>
+		<?php // A link, not a button beside Save where Activate was, so it is not clicked out of habit. ?>
+		<p><button type="submit" name="slim_snippets_action" value="deactivate" class="button-link"><?php esc_html_e( 'Deactivate', 'slim-snippets' ); ?></button></p>
+	<?php endif; ?>
 	<?php if ( 'auto-draft' !== $post->post_status ) : ?>
-		<p><a class="submitdelete" style="color:#b32d2e" href="<?php echo esc_url( get_delete_post_link( $post->ID ) ); ?>"><?php esc_html_e( 'Move to Trash', 'slim-snippets' ); ?></a></p>
+		<p class="slim-snippets-trash"><a class="submitdelete" style="color:#b32d2e" href="<?php echo esc_url( get_delete_post_link( $post->ID ) ); ?>"><?php esc_html_e( 'Move to Trash', 'slim-snippets' ); ?></a></p>
 	<?php endif; ?>
 	<?php
 }
@@ -327,9 +328,13 @@ add_filter(
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in slim_snippets_form_ok().
 		$action     = isset( $_POST['slim_snippets_action'] ) ? sanitize_key( wp_unslash( $_POST['slim_snippets_action'] ) ) : 'save';
 		$was_active = 'publish' === get_post_status( $id );
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in slim_snippets_form_ok().
+		$run_once = isset( $_POST['slim_snippets_scope'] ) && 'single-use' === sanitize_key( wp_unslash( $_POST['slim_snippets_scope'] ) );
 
+		// Saving keeps an active snippet active, except after a switch to run once:
+		// that would run the code, so it waits for a click on Run Once.
 		$GLOBALS['slim_snippets_pending'][ $id ] = array(
-			'activate'   => 'activate' === $action || ( 'save' === $action && $was_active ),
+			'activate'   => 'activate' === $action || ( 'save' === $action && $was_active && ! $run_once ),
 			'was_active' => $was_active,
 		);
 
@@ -379,8 +384,24 @@ add_action(
 		wp_dequeue_script( 'autosave' );
 
 		// Core removes the padding of the Publish box (#submitdiv), whose ID the
-		// Snippet box reuses. Give it the padding the other boxes have.
-		wp_add_inline_style( 'wp-admin', '#poststuff #submitdiv .inside{margin:6px 0 0;padding:0 12px 12px}' );
+		// Snippet box reuses. Give it the padding the other boxes have. A line sets
+		// Move to Trash apart from Deactivate, so one is not clicked for the other.
+		wp_add_inline_style( 'wp-admin', '#poststuff #submitdiv .inside{margin:6px 0 0;padding:0 12px 12px}#submitdiv .slim-snippets-trash{margin:20px -12px 0;padding:12px 12px 0;border-top:1px solid #dcdcde}' );
+
+		// Name the button after the scope. Not in the code editor script below,
+		// which does not load when the user turned syntax highlighting off.
+		wp_add_inline_script(
+			'post',
+			sprintf(
+				'jQuery( function ( $ ) {
+					var labels = %s, scope = $( "#slim-snippets-scope" );
+					function label() { $( "#submitdiv button[value=activate]" ).text( labels[ "single-use" === scope.val() ? 1 : 0 ] ); }
+					scope.on( "change", label );
+					label();
+				} );',
+				wp_json_encode( array( __( 'Activate', 'slim-snippets' ), __( 'Run Once', 'slim-snippets' ) ) )
+			)
+		);
 
 		$settings = wp_enqueue_code_editor( array( 'type' => 'text/x-php' ) );
 		if ( false === $settings ) {
@@ -409,11 +430,10 @@ add_action(
 					// Ctrl+S or Cmd+S in the editor clicks Save instead of opening the browser\'s Save Page dialog.
 					var save = function () { $( "#submitdiv button[value=save]" ).trigger( "click" ); };
 					editor.addKeyMap( { "Ctrl-S": save, "Cmd-S": save } );
-					var labels = %2$s;
 					// CSS and JavaScript are printed inside a <style> or <script> tag. Show
 					// that tag above and below the editor, so it is not pasted in as well.
 					// Screen readers skip the lines and get the help sentence instead.
-					var tags = %3$s;
+					var tags = %2$s;
 					var wrap = $( editor.getWrapperElement() );
 					var open = $( "<div class=\"slim-snippets-tag\" dir=\"ltr\" aria-hidden=\"true\"></div>" ).insertBefore( wrap );
 					var close = $( "<div class=\"slim-snippets-tag\" dir=\"ltr\" aria-hidden=\"true\"></div>" ).insertAfter( wrap );
@@ -425,13 +445,11 @@ add_action(
 						open.text( tag[0] ).prop( "hidden", ! tag[0] );
 						close.text( tag[1] ).prop( "hidden", ! tag[1] );
 						$( "#slim-snippets-tag-help" ).text( tag[2] );
-						$( "#submitdiv button[value=activate]" ).text( labels[ "single-use" === scope.val() ? 1 : 0 ] );
 					}
 					scope.on( "change", sync );
 					sync();
 				} );',
 				wp_json_encode( $settings ),
-				wp_json_encode( array( __( 'Save & Activate', 'slim-snippets' ), __( 'Save & Run Once', 'slim-snippets' ) ) ),
 				// wp_json_encode() writes "</" as "<\/", so the tags cannot end this inline script.
 				wp_json_encode(
 					array(
