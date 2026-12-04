@@ -40,6 +40,12 @@ const SLIM_SNIPPETS_OUTPUT_HOOKS = array(
 );
 
 /**
+ * Start of the error saved on a snippet that was skipped because Code Snippets
+ * is active (see slim_snippets_run()).
+ */
+const SLIM_SNIPPETS_CS_ERROR = 'Not run while the Code Snippets plugin is active';
+
+/**
  * Capability needed to manage snippets. On multisite only super admins may
  * run PHP, because site admins do not have unfiltered_html. A site that sets
  * DISALLOW_UNFILTERED_HTML does not want anyone adding JavaScript or PHP, so
@@ -300,8 +306,9 @@ function slim_snippets_run() {
 		$exists = $cs ? slim_snippets_existing( $code ) : '';
 		if ( $exists ) {
 			// Not translated: like the other run-time errors, this is written before
-			// translations load. The first error is kept until the next save.
-			add_post_meta( $id, '_slim_snippets_error', 'Not run while the Code Snippets plugin is active: ' . $exists . ' already exists', true );
+			// translations load. The first error is kept until the next save, or
+			// until Code Snippets is deactivated (slim_snippets_clear_cs_errors()).
+			add_post_meta( $id, '_slim_snippets_error', SLIM_SNIPPETS_CS_ERROR . ': ' . $exists . ' already exists', true );
 			continue;
 		}
 
@@ -321,6 +328,31 @@ function slim_snippets_run() {
 		}
 	}
 }
+
+/**
+ * Delete the errors saved on snippets that were skipped while Code Snippets
+ * was active. Once it is off, those snippets run again, so the errors are out
+ * of date.
+ */
+function slim_snippets_clear_cs_errors() {
+	global $wpdb;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Finds the snippets; delete_post_meta() clears their caches.
+	$ids = $wpdb->get_col( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_slim_snippets_error' AND meta_value LIKE %s", $wpdb->esc_like( SLIM_SNIPPETS_CS_ERROR ) . '%' ) );
+	foreach ( $ids as $id ) {
+		delete_post_meta( (int) $id, '_slim_snippets_error' );
+	}
+}
+
+// ponytail: network-deactivating Code Snippets on multisite clears only the
+// current site; the other sites keep the errors until a snippet is saved.
+add_action(
+	'deactivated_plugin',
+	static function ( $plugin ) {
+		if ( defined( 'CODE_SNIPPETS_FILE' ) && plugin_basename( CODE_SNIPPETS_FILE ) === $plugin ) {
+			slim_snippets_clear_cs_errors();
+		}
+	}
+);
 
 /**
  * Print a CSS, JavaScript, or HTML snippet.
