@@ -720,6 +720,11 @@ function slim_snippets_upgrade() {
 	if ( $tags && ! is_wp_error( $tags ) ) {
 		wp_update_term_count_now( $tags, 'slim_snippet_tag' );
 	}
+	// Before 1.6.1, errors saved while Code Snippets was active stayed after it
+	// was deactivated.
+	if ( ! defined( 'CODE_SNIPPETS_FILE' ) ) {
+		slim_snippets_clear_cs_errors();
+	}
 	update_option( 'slim_snippets_version', SLIM_SNIPPETS_VERSION, true );
 }
 add_action( 'admin_init', 'slim_snippets_upgrade' );

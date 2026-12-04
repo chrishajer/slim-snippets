@@ -706,6 +706,31 @@ if ( count( $un_tables ) === count( $un_engines ) && array( 'InnoDB' ) === array
 }
 // phpcs:enable WordPress.DB
 
+// 34. Errors saved while Code Snippets was active are cleared (other errors
+// stay), also by the upgrade when Code Snippets is not active. Deactivating
+// Code Snippets is checked at the end, once CODE_SNIPPETS_FILE is defined.
+$cs_stale  = $make( 'function slim_check_cs_stale() {}' );
+$cs_other  = $make( '// slim check other error' );
+$set_stale = function () use ( $cs_stale, $cs_other ) {
+	update_post_meta( $cs_stale, '_slim_snippets_error', SLIM_SNIPPETS_CS_ERROR . ': function slim_check_cs_stale() already exists' );
+	update_post_meta( $cs_other, '_slim_snippets_error', 'Exception: slim check' );
+};
+$errors_of = fn() => array( get_post_meta( $cs_stale, '_slim_snippets_error', true ), get_post_meta( $cs_other, '_slim_snippets_error', true ) );
+$set_stale();
+slim_snippets_clear_cs_errors();
+$cleared = $errors_of();
+$set_stale();
+$version = get_option( 'slim_snippets_version' );
+update_option( 'slim_snippets_version', '0' );
+slim_snippets_upgrade();
+$upgraded = $errors_of();
+update_option( 'slim_snippets_version', $version, true );
+$cs_early = defined( 'CODE_SNIPPETS_FILE' ); // Code Snippets itself is active: the upgrade must keep them.
+$check(
+	array( '', 'Exception: slim check' ) === $cleared && ( $cs_early ? $upgraded[0] : '' === $upgraded[0] ) && 'Exception: slim check' === $upgraded[1],
+	'Code Snippets errors cleared, also on upgrade; other errors kept: ' . wp_json_encode( array( $cleared, $upgraded ) )
+);
+
 // 30. While Code Snippets is active, an import activates nothing (the Trash is
 // still kept), and activation sees Code Snippets' active snippets, front-end
 // ones included, so a copy cannot redeclare one of their functions. On
@@ -816,5 +841,21 @@ $check(
 	&& 'skip' === $named_plan[0]['result'],
 	'untitled snippets named after their ID; migration matches them: ' . wp_json_encode( array( $titles, $named_plan[0]['result'], $named_plan[0]['note'] ) )
 );
+
+// 35. Deactivating Code Snippets clears its errors; deactivating another plugin
+// does not. Needs CODE_SNIPPETS_FILE, defined by test 30 when its tables exist.
+if ( defined( 'CODE_SNIPPETS_FILE' ) ) {
+	$set_stale();
+	do_action( 'deactivated_plugin', 'hello.php', false );
+	$other_plugin = $errors_of();
+	do_action( 'deactivated_plugin', plugin_basename( CODE_SNIPPETS_FILE ), false );
+	$cs_plugin = $errors_of();
+	$check(
+		'' !== $other_plugin[0] && array( '', 'Exception: slim check' ) === $cs_plugin,
+		'deactivating Code Snippets clears its errors, other plugins do not: ' . wp_json_encode( array( $other_plugin, $cs_plugin ) )
+	);
+} else {
+	echo "SKIP deactivating Code Snippets: its tables are not here\n";
+}
 
 echo $slim_fail ? "\n$slim_fail FAILED\n" : "\nALL PASSED\n";
