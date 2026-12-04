@@ -858,6 +858,22 @@ if ( defined( 'CODE_SNIPPETS_FILE' ) ) {
 	echo "SKIP deactivating Code Snippets: its tables are not here\n";
 }
 
+// 36. Snippet box buttons: Save comes first, because Enter in a field clicks the
+// first submit button. Activate or Run Once only when inactive, Deactivate only when active.
+$box_buttons = function ( $id ) {
+	ob_start();
+	slim_snippets_box( get_post( $id ) );
+	preg_match_all( '#<button type="submit" name="slim_snippets_action" value="(\w+)"[^>]*>([^<]*)</button>#', ob_get_clean(), $m );
+	return array_map( fn( $value, $text ) => "$value: $text", $m[1], $m[2] );
+};
+$box_on = $make( '// slim check box' );
+slim_snippets_set_status( $box_on, 'publish' );
+$box = array( $box_buttons( $make( '// slim check box' ) ), $box_buttons( $make( '// slim check box', 'single-use' ) ), $box_buttons( $box_on ) );
+$check(
+	array( array( 'save: Save', 'activate: Activate' ), array( 'save: Save', 'activate: Run Once' ), array( 'save: Save', 'deactivate: Deactivate' ) ) === $box,
+	'Snippet box buttons, Save first: ' . wp_json_encode( $box )
+);
+
 // 37. Saving an active snippet after switching its scope to run once saves it
 // inactive without running it. Only Run Once runs it.
 $to_once = $make( "\$GLOBALS['slim_check_to_once'] = true;" );
