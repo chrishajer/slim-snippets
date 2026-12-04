@@ -4,7 +4,7 @@ Tags: snippets, php, css, javascript, html
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.6.0
+Stable tag: 1.6.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -99,13 +99,7 @@ Thank you to the Code Snippets authors.
 
 == Changelog ==
 
-= 1.6.0 | 2026-12-03 =
-* Added HTML snippets for the front-end head, body, and footer, which are also imported and migrated from Code Snippets.
-* Added the `<style>` or `<script>` tags above and below the code editor for CSS and JavaScript snippets.
-* Added Ctrl+S (Command+S on a Mac) to save from the code editor.
-* Added accessibility improvements.
-* Updated activation to keep CSS and JavaScript snippets that start with an HTML tag inactive.
-* Updated the error for a function or class that already exists to say how to fix it.
-* Updated snippets saved without a title to get the title "Snippet" plus their ID.
+= 1.6.1 | 2026-12-04 =
+* Fixed active snippets still showing an error after the Code Snippets plugin was deactivated.
 
 Older versions are listed in `changelog.txt`.

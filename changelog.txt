@@ -2,6 +2,9 @@
 
 Every release, newest first. `readme.txt` lists only the current release.
 
+= 1.6.1 | 2026-12-04 =
+* Fixed active snippets still showing an error after the Code Snippets plugin was deactivated.
+
 = 1.6.0 | 2026-12-03 =
 * Added HTML snippets for the front-end head, body, and footer, which are also imported and migrated from Code Snippets.
 * Added the `<style>` or `<script>` tags above and below the code editor for CSS and JavaScript snippets.
