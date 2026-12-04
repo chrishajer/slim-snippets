@@ -410,8 +410,9 @@ add_action(
 		);
 
 		// Follow the scope: name the button, and show the <style> or <script> tag
-		// around CSS and JavaScript. Not in the code editor script below, which
-		// does not load when the user turned syntax highlighting off.
+		// around CSS and JavaScript. Also ask before leaving with unsaved changes.
+		// Not in the code editor script below, which does not load when the user
+		// turned syntax highlighting off.
 		wp_add_inline_script(
 			'post',
 			sprintf(
@@ -426,6 +427,21 @@ add_action(
 					}
 					scope.on( "change", sync );
 					sync();
+					// Ask before leaving with unsaved changes. Core asks only when autosave
+					// runs, which is off here. Any save submits the form and skips this.
+					var fields = $( "#title, #slim-snippets-code, #slim-snippets-desc, #slim-snippets-scope, #slim-snippets-priority, [name^=tax_input]" );
+					function state() {
+						$( "#slim-snippets-editor .CodeMirror" ).each( function () { this.CodeMirror.save(); } );
+						return fields.serialize();
+					}
+					var saved = state(), saving = false;
+					$( "#post" ).on( "submit", function () { saving = true; } );
+					window.addEventListener( "beforeunload", function ( event ) {
+						if ( ! saving && state() !== saved ) {
+							event.preventDefault();
+							event.returnValue = "";
+						}
+					} );
 				} );',
 				wp_json_encode( array( __( 'Activate', 'slim-snippets' ), __( 'Run Once', 'slim-snippets' ) ) ),
 				wp_json_encode( $modes ),
