@@ -76,8 +76,9 @@ function slim_snippets_latest_release() {
 			$compat[ $key ] = $match[1];
 		}
 	}
-	// As on WordPress.org, "Tested up to: 7.1" covers every 7.1.x release.
-	$wp = get_bloginfo( 'version' );
+	// As on WordPress.org, "Tested up to: 7.1" covers every 7.1.x release. Without
+	// the -RC1 or -beta2 part, as Dashboard > Updates compares it: 7.1.6-RC1 is 7.1.6.
+	$wp = preg_replace( '/-.*$/', '', get_bloginfo( 'version' ) );
 	if ( isset( $compat['tested'] ) && 0 === strpos( $wp, $compat['tested'] . '.' ) ) {
 		$compat['tested'] = $wp;
 	}
