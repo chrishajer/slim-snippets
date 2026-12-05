@@ -371,11 +371,13 @@ $check(
 
 // 22. Updater: the latest release and its zip are offered (also when not newer,
 // so WordPress shows the auto-updates toggle), with the readme.txt versions
-// ("Tested up to: 7.1" covers the site's 7.1.x); another plugin's github.com
+// ("Tested up to: 7.1" is sent as 7.1.999, and View details shows the site's
+// 7.1.x); another plugin's github.com
 // update, a zip from anywhere else and a failed request are ignored. On a
 // pre-release such as 7.2-RC5, the version is compared without the -RC5 part.
 $slim_wp     = preg_replace( '/-.*$/', '', get_bloginfo( 'version' ) );
-$slim_readme = "Tested up to: " . implode( '.', array_slice( explode( '.', $slim_wp ), 0, 2 ) ) . "\nRequires at least: 6.0\nRequires PHP: 7.4\n";
+$slim_branch = implode( '.', array_slice( explode( '.', $slim_wp ), 0, 2 ) );
+$slim_readme = "Tested up to: $slim_branch\nRequires at least: 6.0\nRequires PHP: 7.4\n";
 $slim_github = null;
 $mock        = function ( $pre, $args, $url ) use ( &$slim_github, $slim_readme ) {
 	if ( 'https://raw.githubusercontent.com/chrishajer/slim-snippets/v9.0.0/readme.txt' === $url ) {
@@ -406,14 +408,16 @@ $down_info   = slim_snippets_update_details( false, 'plugin_information', (objec
 remove_filter( 'pre_http_request', $mock, 10 );
 $check(
 	is_array( $up ) && '9.0.0' === $up['version'] && $zip === $up['package']
-	&& $slim_wp === $up['tested'] && '6.0' === $up['requires'] && '7.4' === $up['requires_php']
+	&& "$slim_branch.999" === $up['tested'] && '6.0' === $up['requires'] && '7.4' === $up['requires_php']
 	&& '9.0.0' === $info->version && $slim_wp === $info->tested && '<p>notes</p>' === $info->sections['changelog']
 	&& false === $other && false === $foreign && false === $down && is_wp_error( $down_info ),
 	'updater: ' . wp_json_encode( array( $up, $other, $foreign, $down ) )
 );
 
-// 38. On 7.1.6-RC1, "Tested up to: 7.1" is offered as 7.1.6, which Dashboard >
-// Updates compares with the site's version without -RC1: tested, not "Not tested".
+// 38. "Tested up to: 7.1" is sent as 7.1.999. Dashboard > Updates compares it
+// with the site's version without -RC1 (7.1.6) and with the offered core update:
+// 7.1.7 is tested, 7.2-RC1 is not. View details shows 7.1.6, which the window
+// compares with 7.1.6-RC1.
 $slim_real_wp          = $GLOBALS['wp_version'];
 $GLOBALS['wp_version'] = '7.1.6-RC1';
 $rc_mock               = function ( $pre, $args, $url ) use ( $release, $zip ) {
@@ -423,10 +427,16 @@ $rc_mock               = function ( $pre, $args, $url ) use ( $release, $zip ) {
 	return false === strpos( $url, 'api.github.com/repos/chrishajer/slim-snippets/releases/latest' ) ? $pre : $release( $zip );
 };
 add_filter( 'pre_http_request', $rc_mock, 10, 3 );
-$rc_up = slim_snippets_update_check( false, array(), $mine );
+$rc_up   = slim_snippets_update_check( false, array(), $mine );
+$rc_info = slim_snippets_update_details( false, 'plugin_information', (object) array( 'slug' => 'slim-snippets' ) );
 remove_filter( 'pre_http_request', $rc_mock, 10 );
 $GLOBALS['wp_version'] = $slim_real_wp;
-$check( is_array( $rc_up ) && '7.1.6' === $rc_up['tested'], 'tested up to 7.1 on 7.1.6-RC1 is offered as 7.1.6: ' . wp_json_encode( $rc_up ) );
+$check(
+	is_array( $rc_up ) && '7.1.999' === $rc_up['tested'] && version_compare( $rc_up['tested'], '7.1.6', '>=' )
+	&& version_compare( $rc_up['tested'], '7.1.7', '>=' ) && ! version_compare( $rc_up['tested'], '7.2-RC1', '>=' )
+	&& '7.1.6' === $rc_info->tested && version_compare( '7.1.6-RC1', $rc_info->tested, '<=' ),
+	'tested up to 7.1 covers 7.1.x only: ' . wp_json_encode( array( $rc_up, $rc_info->tested ) )
+);
 
 // 23. Only the activation checks make a snippet active. Publishing or
 // scheduling good code with wp_insert_post() (the WordPress importer, WP-CLI),
@@ -724,8 +734,9 @@ if ( count( $un_tables ) === count( $un_engines ) && array( 'InnoDB' ) === array
 // phpcs:enable WordPress.DB
 
 // 34. Errors saved while Code Snippets was active are cleared (other errors
-// stay), also by the upgrade when Code Snippets is not active. Deactivating
-// Code Snippets is checked at the end, once CODE_SNIPPETS_FILE is defined.
+// stay), also when a snippets screen loads while Code Snippets is not loaded,
+// but not on other screens. Code Snippets loaded is checked at the end, once
+// CODE_SNIPPETS_FILE is defined.
 $cs_stale  = $make( 'function slim_check_cs_stale() {}' );
 $cs_other  = $make( '// slim check other error' );
 $set_stale = function () use ( $cs_stale, $cs_other ) {
@@ -737,15 +748,15 @@ $set_stale();
 slim_snippets_clear_cs_errors();
 $cleared = $errors_of();
 $set_stale();
-$version = get_option( 'slim_snippets_version' );
-update_option( 'slim_snippets_version', '0' );
-slim_snippets_upgrade();
-$upgraded = $errors_of();
-update_option( 'slim_snippets_version', $version, true );
-$cs_early = defined( 'CODE_SNIPPETS_FILE' ); // Code Snippets itself is active: the upgrade must keep them.
+slim_snippets_clear_stale_cs_errors( (object) array( 'post_type' => 'post' ) );
+$other_screen = $errors_of();
+slim_snippets_clear_stale_cs_errors( (object) array( 'post_type' => 'slim_snippet' ) );
+$on_screen = $errors_of();
+$cs_early  = defined( 'CODE_SNIPPETS_FILE' ); // Code Snippets itself is active: the screen must keep them.
 $check(
-	array( '', 'Exception: slim check' ) === $cleared && ( $cs_early ? $upgraded[0] : '' === $upgraded[0] ) && 'Exception: slim check' === $upgraded[1],
-	'Code Snippets errors cleared, also on upgrade; other errors kept: ' . wp_json_encode( array( $cleared, $upgraded ) )
+	array( '', 'Exception: slim check' ) === $cleared && '' !== $other_screen[0]
+	&& ( $cs_early ? $on_screen[0] : '' === $on_screen[0] ) && 'Exception: slim check' === $on_screen[1],
+	'Code Snippets errors cleared, also on the snippets screens; other errors kept: ' . wp_json_encode( array( $cleared, $other_screen, $on_screen ) )
 );
 
 // 30. While Code Snippets is active, an import activates nothing (the Trash is
@@ -859,20 +870,18 @@ $check(
 	'untitled snippets named after their ID; migration matches them: ' . wp_json_encode( array( $titles, $named_plan[0]['result'], $named_plan[0]['note'] ) )
 );
 
-// 35. Deactivating Code Snippets clears its errors; deactivating another plugin
-// does not. Needs CODE_SNIPPETS_FILE, defined by test 30 when its tables exist.
+// 35. While Code Snippets is loaded, the snippets screens keep its errors.
+// Needs CODE_SNIPPETS_FILE, defined by test 30 when its tables exist.
 if ( defined( 'CODE_SNIPPETS_FILE' ) ) {
 	$set_stale();
-	do_action( 'deactivated_plugin', 'hello.php', false );
-	$other_plugin = $errors_of();
-	do_action( 'deactivated_plugin', plugin_basename( CODE_SNIPPETS_FILE ), false );
-	$cs_plugin = $errors_of();
+	slim_snippets_clear_stale_cs_errors( (object) array( 'post_type' => 'slim_snippet' ) );
+	$cs_loaded = $errors_of();
 	$check(
-		'' !== $other_plugin[0] && array( '', 'Exception: slim check' ) === $cs_plugin,
-		'deactivating Code Snippets clears its errors, other plugins do not: ' . wp_json_encode( array( $other_plugin, $cs_plugin ) )
+		'' !== $cs_loaded[0],
+		'Code Snippets errors kept while it is loaded: ' . wp_json_encode( $cs_loaded )
 	);
 } else {
-	echo "SKIP deactivating Code Snippets: its tables are not here\n";
+	echo "SKIP Code Snippets loaded: its tables are not here\n";
 }
 
 // 36. Snippet box buttons: Save comes first, because Enter in a field clicks the
@@ -909,6 +918,25 @@ $check(
 	'draft' === get_post_status( $to_once ) && ! $in_index( $to_once ) && empty( $GLOBALS['slim_check_to_once'] ) && 'single-use' === slim_snippets_scope( $to_once )
 	&& array( 'Snippet is inactive. Click Run Once to run it.' ) === $once_notes,
 	'saving an active snippet switched to run once does not run it: ' . wp_json_encode( array( get_post_status( $to_once ), ! empty( $GLOBALS['slim_check_to_once'] ), $once_notes ) )
+);
+
+// 39. Deactivate with the scope switched to run once says only that the snippet
+// is inactive: Run Once was not what the user asked about.
+$off_once = $make( '// slim check off once' );
+slim_snippets_set_status( $off_once, 'publish' );
+delete_transient( 'slim_snippets_notices_' . get_current_user_id() );
+$_POST = array(
+	'slim_snippets_nonce'  => wp_create_nonce( 'slim_snippets_save' ),
+	'post_ID'              => $off_once,
+	'slim_snippets_action' => 'deactivate',
+	'slim_snippets_scope'  => 'single-use',
+);
+wp_update_post( array( 'ID' => $off_once ) );
+$_POST     = array();
+$off_notes = wp_list_pluck( (array) get_transient( 'slim_snippets_notices_' . get_current_user_id() ), 1 );
+$check(
+	'draft' === get_post_status( $off_once ) && array( 'Snippet is inactive.' ) === $off_notes,
+	'Deactivate with run once says Snippet is inactive: ' . wp_json_encode( $off_notes )
 );
 
 echo $slim_fail ? "\n$slim_fail FAILED\n" : "\nALL PASSED\n";
