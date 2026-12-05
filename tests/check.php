@@ -939,4 +939,18 @@ $check(
 	'Deactivate with run once says Snippet is inactive: ' . wp_json_encode( $off_notes )
 );
 
+// 40. The Snippet box Status toggle shows the status and tells screen readers
+// what a click does. It is type="button", so Enter in a field still clicks Save.
+$box_toggle = function ( $id ) {
+	ob_start();
+	slim_snippets_box( get_post( $id ) );
+	preg_match( '#<button type="button" class="slim-toggle hide-if-no-js([^"]*)">.*?</span>(\w+)<span class="screen-reader-text">: (\w+)</span></button>#', ob_get_clean(), $m );
+	return $m ? trim( $m[1] . " $m[2]: $m[3]" ) : '';
+};
+$toggles = array( $box_toggle( $make( '// slim check toggle' ) ), $box_toggle( $box_on ) );
+$check(
+	array( 'Inactive: Activate', 'is-on Active: Deactivate' ) === $toggles,
+	'Snippet box Status toggle: ' . wp_json_encode( $toggles )
+);
+
 echo $slim_fail ? "\n$slim_fail FAILED\n" : "\nALL PASSED\n";
