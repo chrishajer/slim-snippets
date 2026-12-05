@@ -4,7 +4,7 @@ Tags: snippets, php, css, javascript, html
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.6.3
+Stable tag: 1.6.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -99,12 +99,8 @@ Thank you to the Code Snippets authors.
 
 == Changelog ==
 
-= 1.6.3 | 2026-12-04 =
-* Updated some wording on the snippet edit screen.
-* Fixed the unsaved-changes prompt missing a tag typed but not added, and after a save that did not finish.
-* Fixed Deactivate saying "Click Run Once" when the scope was changed to PHP: run once.
-* Fixed the plugin showing as not tested when WordPress offers a newer minor version.
-* Fixed the plugin icon on Dashboard > Updates when the update check ran over HTTP.
-* Fixed errors from Code Snippets staying on snippets after Code Snippets was removed.
+= 1.6.4 | 2026-12-04 =
+* Added a Status on/off toggle to the snippet edit screen.
+* Added an Export link to the snippet edit screen.
 
 Older versions are listed in `changelog.txt`.
