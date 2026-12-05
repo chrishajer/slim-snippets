@@ -2,6 +2,10 @@
 
 Every release, newest first. `readme.txt` lists only the current release.
 
+= 1.6.4 | 2026-12-04 =
+* Added a Status on/off toggle to the snippet edit screen.
+* Added an Export link to the snippet edit screen.
+
 = 1.6.3 | 2026-12-04 =
 * Updated some wording on the snippet edit screen.
 * Fixed the unsaved-changes prompt missing a tag typed but not added, and after a save that did not finish.

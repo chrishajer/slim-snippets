@@ -272,9 +272,25 @@ function slim_snippets_box( $post ) {
 	$active   = 'publish' === $post->post_status;
 	$priority = 'auto-draft' === $post->post_status ? 10 : (int) $post->menu_order;
 	$error    = get_post_meta( $post->ID, '_slim_snippets_error', true );
+	$state    = $active ? __( 'Active', 'slim-snippets' ) : __( 'Inactive', 'slim-snippets' );
 
 	wp_nonce_field( 'slim_snippets_save', 'slim_snippets_nonce' );
 	?>
+	<?php
+	// The toggle clicks Activate or Deactivate below (see the 'post' script), so it
+	// saves the code too. Not a submit button: Enter in a field would click it, not
+	// Save. Without JavaScript, the status shows as text.
+	?>
+	<p class="slim-snippets-status">
+		<strong><?php esc_html_e( 'Status', 'slim-snippets' ); ?></strong>
+		<button type="button" class="slim-toggle hide-if-no-js<?php echo ( $active ? ' is-on' : '' ) . ( $error ? ' has-error' : '' ); ?>"><span class="slim-toggle-track" aria-hidden="true"></span><?php echo esc_html( $state ); ?><span class="screen-reader-text">: <?php echo $active ? esc_html__( 'Deactivate', 'slim-snippets' ) : esc_html__( 'Activate', 'slim-snippets' ); ?></span></button>
+		<strong class="hide-if-js"><?php echo esc_html( $state ); ?></strong>
+		<?php // Read out with the toggle while it is unavailable (see the 'post' script). ?>
+		<span id="slim-snippets-status-help" hidden><?php esc_html_e( 'A run-once snippet does not stay active. Click Run Once to run it.', 'slim-snippets' ); ?></span>
+	</p>
+	<?php if ( $error ) : ?>
+		<div class="notice notice-error inline" id="slim-snippets-error"><p><?php echo esc_html( $error ); ?></p></div>
+	<?php endif; ?>
 	<p>
 		<label for="slim-snippets-scope"><strong><?php esc_html_e( 'Scope', 'slim-snippets' ); ?></strong></label><br>
 		<select id="slim-snippets-scope" name="slim_snippets_scope">
@@ -288,13 +304,6 @@ function slim_snippets_box( $post ) {
 		<input type="number" id="slim-snippets-priority" name="menu_order" value="<?php echo esc_attr( $priority ); ?>" min="0" step="1" class="small-text" aria-describedby="slim-snippets-priority-desc">
 		<span class="description" id="slim-snippets-priority-desc"><?php esc_html_e( 'Lower runs earlier.', 'slim-snippets' ); ?></span>
 	</p>
-	<p>
-		<?php esc_html_e( 'Status:', 'slim-snippets' ); ?>
-		<strong><?php echo $active ? esc_html__( 'Active', 'slim-snippets' ) : esc_html__( 'Inactive', 'slim-snippets' ); ?></strong>
-	</p>
-	<?php if ( $error ) : ?>
-		<div class="notice notice-error inline" id="slim-snippets-error"><p><?php echo esc_html( $error ); ?></p></div>
-	<?php endif; ?>
 	<?php // Activate, Run Once, and Deactivate save the code too. Save stays the first submit button, because Enter in a field clicks it. ?>
 	<p>
 		<button type="submit" name="slim_snippets_action" value="save" class="button<?php echo $active ? ' button-primary' : ''; ?>"><?php esc_html_e( 'Save', 'slim-snippets' ); ?></button>
@@ -307,8 +316,12 @@ function slim_snippets_box( $post ) {
 		<p><button type="submit" name="slim_snippets_action" value="deactivate" class="button-link"><?php esc_html_e( 'Deactivate', 'slim-snippets' ); ?></button></p>
 	<?php endif; ?>
 	<?php if ( 'auto-draft' !== $post->post_status ) : ?>
-		<?php // With EMPTY_TRASH_DAYS set to 0 there is no Trash, and the link deletes the snippet, as in core's Publish box. ?>
-		<p class="slim-snippets-trash"><a class="submitdelete" style="color:#b32d2e" href="<?php echo esc_url( get_delete_post_link( $post->ID ) ); ?>"><?php echo EMPTY_TRASH_DAYS ? esc_html__( 'Move to Trash', 'slim-snippets' ) : esc_html__( 'Delete Permanently', 'slim-snippets' ); ?></a></p>
+		<?php
+		// Export downloads the saved snippet. With the download attribute, the browser
+		// does not ask about unsaved changes, as the page stays open. With EMPTY_TRASH_DAYS
+		// set to 0 there is no Trash, and the link deletes the snippet, as in core's Publish box.
+		?>
+		<p class="slim-snippets-more"><a href="<?php echo esc_url( slim_snippets_action_url( 'export', $post->ID ) ); ?>" download><?php esc_html_e( 'Export', 'slim-snippets' ); ?></a> <a class="submitdelete" style="color:#b32d2e" href="<?php echo esc_url( get_delete_post_link( $post->ID ) ); ?>"><?php echo EMPTY_TRASH_DAYS ? esc_html__( 'Move to Trash', 'slim-snippets' ) : esc_html__( 'Delete Permanently', 'slim-snippets' ); ?></a></p>
 	<?php endif; ?>
 	<?php
 }
@@ -399,8 +412,10 @@ add_action(
 
 		// Core removes the padding of the Publish box (#submitdiv), whose ID the
 		// Snippet box reuses. Give it the padding the other boxes have. A line sets
-		// Move to Trash apart from Deactivate, so one is not clicked for the other.
-		wp_add_inline_style( 'wp-admin', '#poststuff #submitdiv .inside{margin:6px 0 0;padding:0 12px 12px}#submitdiv .slim-snippets-trash{margin:20px -12px 0;padding:12px 12px 0;border-top:1px solid #dcdcde}#slim-snippets-editor .slim-snippets-tag{margin:4px 0;font-family:Consolas,Monaco,monospace;color:#646970}' );
+		// Export and Move to Trash apart from Deactivate, so one is not clicked for the
+		// other, and Export sits at the other end of the row from Move to Trash.
+		slim_snippets_toggle_style();
+		wp_add_inline_style( 'wp-admin', '#poststuff #submitdiv .inside{margin:6px 0 0;padding:0 12px 12px}#submitdiv .slim-snippets-status{display:flex;align-items:center;gap:10px}#submitdiv .slim-snippets-more{display:flex;justify-content:space-between;margin:20px -12px 0;padding:12px 12px 0;border-top:1px solid #dcdcde}#slim-snippets-editor .slim-snippets-tag{margin:4px 0;font-family:Consolas,Monaco,monospace;color:#646970}' );
 
 		$modes = array(
 			'site-css'       => 'css',
@@ -420,9 +435,20 @@ add_action(
 			'post',
 			sprintf(
 				'jQuery( function ( $ ) {
-					var labels = %1$s, modes = %2$s, tags = %3$s, scope = $( "#slim-snippets-scope" );
+					var labels = %1$s, modes = %2$s, tags = %3$s, scope = $( "#slim-snippets-scope" ), toggle = $( "#submitdiv .slim-toggle" );
+					// The Status toggle clicks the Activate or Deactivate button, whichever the box shows.
+					toggle.on( "click", function () {
+						if ( "true" !== toggle.attr( "aria-disabled" ) ) {
+							$( "#submitdiv button[value=activate], #submitdiv button[value=deactivate]" ).trigger( "click" );
+						}
+					} );
 					function sync() {
 						var tag = tags[ modes[ scope.val() ] ] || [ "", "", "" ];
+						// A run-once snippet never stays active, so the toggle cannot turn it on. Run Once runs it.
+						// aria-disabled, not disabled: the toggle stays in the Tab order, and says why it is unavailable.
+						var once = ! toggle.hasClass( "is-on" ) && "single-use" === scope.val();
+						toggle.attr( { "aria-disabled": once ? "true" : null, "aria-describedby": once ? "slim-snippets-status-help" : null } )
+							.children( ".screen-reader-text" ).prop( "hidden", once );
 						$( "#submitdiv button[value=activate]" ).text( labels[ "single-use" === scope.val() ? 1 : 0 ] );
 						$( "#slim-snippets-tag-open" ).text( tag[0] ).prop( "hidden", ! tag[0] );
 						$( "#slim-snippets-tag-close" ).text( tag[1] ).prop( "hidden", ! tag[1] );
@@ -656,6 +682,19 @@ function slim_snippets_status_cell( $post ) {
 	);
 }
 
+/**
+ * Styles for the Status toggle: a link on the snippets list, a button in the
+ * Snippet box on the edit screen.
+ */
+function slim_snippets_toggle_style() {
+	// Grey when inactive, blue when active, red after an error. The button's padding keeps
+	// its focus ring off the text; the negative margin keeps the toggle in place.
+	wp_add_inline_style( 'wp-admin', '.slim-toggle{display:inline-flex;align-items:center;gap:6px;color:#50575e;text-decoration:none}.slim-toggle.is-on{color:#1d2327}.slim-toggle-track{position:relative;flex:none;width:28px;height:16px;border-radius:8px;background:#8c8f94}.slim-toggle-track::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff}.is-on .slim-toggle-track{background:#2271b1}.is-on .slim-toggle-track::after{left:14px}.has-error .slim-toggle-track{background:#d63638}.slim-toggle:not([aria-disabled=true]):hover .slim-toggle-track{filter:brightness(.85)}button.slim-toggle{margin:-2px -4px;padding:2px 4px;border:0;background:none;font:inherit;cursor:pointer}button.slim-toggle:focus{box-shadow:0 0 0 2px #2271b1;outline:2px solid transparent}button.slim-toggle[aria-disabled=true]{cursor:default}' );
+
+	// High Contrast mode would paint the track and knob in the page color; draw them in system colors.
+	wp_add_inline_style( 'wp-admin', '@media (forced-colors:active){.slim-toggle-track{forced-color-adjust:none;background:Canvas;outline:1px solid CanvasText}.slim-toggle-track::after{background:CanvasText}.is-on .slim-toggle-track{background:Highlight;outline-color:Highlight}.is-on .slim-toggle-track::after{background:HighlightText}}' );
+}
+
 add_filter(
 	'manage_edit-slim_snippet_sortable_columns',
 	function ( $columns ) {
@@ -687,11 +726,8 @@ add_action(
 		// Grey "No description" in Extended view (core prints the excerpt as bare text, so style the cell).
 		wp_add_inline_style( 'wp-admin', '.table-view-excerpt .slim-snippets-no-desc .column-title{color:#646970;font-style:italic}.table-view-excerpt .slim-snippets-no-desc .column-title strong{color:#50575e}.table-view-excerpt .slim-snippets-no-desc .column-title :is(strong,.row-actions){font-style:normal}' );
 
-		// Status toggle: grey when inactive, blue when active, red after an error.
-		wp_add_inline_style( 'wp-admin', '.column-slim_status{width:8em}.slim-toggle{display:inline-flex;align-items:center;gap:6px;color:#50575e;text-decoration:none}.slim-toggle.is-on{color:#1d2327}.slim-toggle-track{position:relative;flex:none;width:28px;height:16px;border-radius:8px;background:#8c8f94}.slim-toggle-track::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff}.is-on .slim-toggle-track{background:#2271b1}.is-on .slim-toggle-track::after{left:14px}.has-error .slim-toggle-track{background:#d63638}.slim-toggle:hover .slim-toggle-track{filter:brightness(.85)}' );
-
-		// High Contrast mode would paint the track and knob in the page color; draw them in system colors.
-		wp_add_inline_style( 'wp-admin', '@media (forced-colors:active){.slim-toggle-track{forced-color-adjust:none;background:Canvas;outline:1px solid CanvasText}.slim-toggle-track::after{background:CanvasText}.is-on .slim-toggle-track{background:Highlight;outline-color:Highlight}.is-on .slim-toggle-track::after{background:HighlightText}}' );
+		slim_snippets_toggle_style();
+		wp_add_inline_style( 'wp-admin', '.column-slim_status{width:8em}' );
 
 		// On small screens core labels each cell with its column name, placed for cells after Name only; the toggle already says Active or Inactive.
 		wp_add_inline_style( 'wp-admin', '@media screen and (max-width:782px){#the-list td.column-slim_status::before{content:none}}' );
@@ -1416,7 +1452,7 @@ function slim_snippets_import_page() {
 
 		<h2 id="export"><?php esc_html_e( 'Export', 'slim-snippets' ); ?></h2>
 		<ul class="ul-disc">
-			<li><?php esc_html_e( 'To export one snippet, go to the All Snippets screen, hover over the snippet or tab to it, and click Export under its name.', 'slim-snippets' ); ?></li>
+			<li><?php esc_html_e( 'To export one snippet, click Export in the Snippet box on its edit screen. Or go to the All Snippets screen, hover over the snippet or tab to it, and click Export under its name.', 'slim-snippets' ); ?></li>
 			<li><?php esc_html_e( 'To export several snippets, select them on the All Snippets screen, choose Export from the Bulk actions menu, and click Apply.', 'slim-snippets' ); ?></li>
 			<li><?php esc_html_e( 'To export every snippet that is not in the Trash, click Export All Snippets below.', 'slim-snippets' ); ?></li>
 		</ul>
