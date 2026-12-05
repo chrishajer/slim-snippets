@@ -2,6 +2,14 @@
 
 Every release, newest first. `readme.txt` lists only the current release.
 
+= 1.6.3 | 2026-12-04 =
+* Updated some wording on the snippet edit screen.
+* Fixed the unsaved-changes prompt missing a tag typed but not added, and after a save that did not finish.
+* Fixed Deactivate saying "Click Run Once" when the scope was changed to PHP: run once.
+* Fixed the plugin showing as not tested when WordPress offers a newer minor version.
+* Fixed the plugin icon on Dashboard > Updates when the update check ran over HTTP.
+* Fixed errors from Code Snippets staying on snippets after Code Snippets was removed.
+
 = 1.6.2 | 2026-12-04 =
 * Added a plugin icon to the Dashboard > Updates screen.
 * Added a prompt before leaving the edit screen with unsaved changes.
