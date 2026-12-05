@@ -272,7 +272,6 @@ function slim_snippets_box( $post ) {
 	$active   = 'publish' === $post->post_status;
 	$priority = 'auto-draft' === $post->post_status ? 10 : (int) $post->menu_order;
 	$error    = get_post_meta( $post->ID, '_slim_snippets_error', true );
-
 	$state    = $active ? __( 'Active', 'slim-snippets' ) : __( 'Inactive', 'slim-snippets' );
 
 	wp_nonce_field( 'slim_snippets_save', 'slim_snippets_nonce' );
@@ -315,8 +314,12 @@ function slim_snippets_box( $post ) {
 		<p><button type="submit" name="slim_snippets_action" value="deactivate" class="button-link"><?php esc_html_e( 'Deactivate', 'slim-snippets' ); ?></button></p>
 	<?php endif; ?>
 	<?php if ( 'auto-draft' !== $post->post_status ) : ?>
-		<?php // With EMPTY_TRASH_DAYS set to 0 there is no Trash, and the link deletes the snippet, as in core's Publish box. ?>
-		<p class="slim-snippets-trash"><a class="submitdelete" style="color:#b32d2e" href="<?php echo esc_url( get_delete_post_link( $post->ID ) ); ?>"><?php echo EMPTY_TRASH_DAYS ? esc_html__( 'Move to Trash', 'slim-snippets' ) : esc_html__( 'Delete Permanently', 'slim-snippets' ); ?></a></p>
+		<?php
+		// Export downloads the saved snippet. With the download attribute, the browser
+		// does not ask about unsaved changes, as the page stays open. With EMPTY_TRASH_DAYS
+		// set to 0 there is no Trash, and the link deletes the snippet, as in core's Publish box.
+		?>
+		<p class="slim-snippets-more"><a href="<?php echo esc_url( slim_snippets_action_url( 'export', $post->ID ) ); ?>" download><?php esc_html_e( 'Export', 'slim-snippets' ); ?></a> <a class="submitdelete" style="color:#b32d2e" href="<?php echo esc_url( get_delete_post_link( $post->ID ) ); ?>"><?php echo EMPTY_TRASH_DAYS ? esc_html__( 'Move to Trash', 'slim-snippets' ) : esc_html__( 'Delete Permanently', 'slim-snippets' ); ?></a></p>
 	<?php endif; ?>
 	<?php
 }
@@ -407,9 +410,10 @@ add_action(
 
 		// Core removes the padding of the Publish box (#submitdiv), whose ID the
 		// Snippet box reuses. Give it the padding the other boxes have. A line sets
-		// Move to Trash apart from Deactivate, so one is not clicked for the other.
+		// Export and Move to Trash apart from Deactivate, so one is not clicked for the
+		// other, and Export sits at the other end of the row from Move to Trash.
 		slim_snippets_toggle_style();
-		wp_add_inline_style( 'wp-admin', '#poststuff #submitdiv .inside{margin:6px 0 0;padding:0 12px 12px}#submitdiv .slim-snippets-trash{margin:20px -12px 0;padding:12px 12px 0;border-top:1px solid #dcdcde}#slim-snippets-editor .slim-snippets-tag{margin:4px 0;font-family:Consolas,Monaco,monospace;color:#646970}' );
+		wp_add_inline_style( 'wp-admin', '#poststuff #submitdiv .inside{margin:6px 0 0;padding:0 12px 12px}#submitdiv .slim-snippets-more{display:flex;justify-content:space-between;margin:20px -12px 0;padding:12px 12px 0;border-top:1px solid #dcdcde}#slim-snippets-editor .slim-snippets-tag{margin:4px 0;font-family:Consolas,Monaco,monospace;color:#646970}' );
 
 		$modes = array(
 			'site-css'       => 'css',
@@ -1441,7 +1445,7 @@ function slim_snippets_import_page() {
 
 		<h2 id="export"><?php esc_html_e( 'Export', 'slim-snippets' ); ?></h2>
 		<ul class="ul-disc">
-			<li><?php esc_html_e( 'To export one snippet, go to the All Snippets screen, hover over the snippet or tab to it, and click Export under its name.', 'slim-snippets' ); ?></li>
+			<li><?php esc_html_e( 'To export one snippet, click Export in the Snippet box on its edit screen. Or go to the All Snippets screen, hover over the snippet or tab to it, and click Export under its name.', 'slim-snippets' ); ?></li>
 			<li><?php esc_html_e( 'To export several snippets, select them on the All Snippets screen, choose Export from the Bulk actions menu, and click Apply.', 'slim-snippets' ); ?></li>
 			<li><?php esc_html_e( 'To export every snippet that is not in the Trash, click Export All Snippets below.', 'slim-snippets' ); ?></li>
 		</ul>

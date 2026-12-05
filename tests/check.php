@@ -953,4 +953,13 @@ $check(
 	'Snippet box Status toggle: ' . wp_json_encode( $toggles )
 );
 
+// 41. The Snippet box Export link downloads that snippet with the row action's URL.
+ob_start();
+slim_snippets_box( get_post( $box_on ) );
+$box_html = ob_get_clean();
+$check(
+	false !== strpos( $box_html, '<a href="' . esc_url( slim_snippets_action_url( 'export', $box_on ) ) . '" download>Export</a>' ),
+	'Snippet box Export link'
+);
+
 echo $slim_fail ? "\n$slim_fail FAILED\n" : "\nALL PASSED\n";
