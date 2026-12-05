@@ -285,6 +285,8 @@ function slim_snippets_box( $post ) {
 		<strong><?php esc_html_e( 'Status', 'slim-snippets' ); ?></strong>
 		<button type="button" class="slim-toggle hide-if-no-js<?php echo ( $active ? ' is-on' : '' ) . ( $error ? ' has-error' : '' ); ?>"><span class="slim-toggle-track" aria-hidden="true"></span><?php echo esc_html( $state ); ?><span class="screen-reader-text">: <?php echo $active ? esc_html__( 'Deactivate', 'slim-snippets' ) : esc_html__( 'Activate', 'slim-snippets' ); ?></span></button>
 		<strong class="hide-if-js"><?php echo esc_html( $state ); ?></strong>
+		<?php // Read out with the toggle while it is unavailable (see the 'post' script). ?>
+		<span id="slim-snippets-status-help" hidden><?php esc_html_e( 'A run-once snippet does not stay active. Click Run Once to run it.', 'slim-snippets' ); ?></span>
 	</p>
 	<?php if ( $error ) : ?>
 		<div class="notice notice-error inline" id="slim-snippets-error"><p><?php echo esc_html( $error ); ?></p></div>
@@ -436,13 +438,17 @@ add_action(
 					var labels = %1$s, modes = %2$s, tags = %3$s, scope = $( "#slim-snippets-scope" ), toggle = $( "#submitdiv .slim-toggle" );
 					// The Status toggle clicks the Activate or Deactivate button, whichever the box shows.
 					toggle.on( "click", function () {
-						$( "#submitdiv button[value=activate], #submitdiv button[value=deactivate]" ).trigger( "click" );
+						if ( "true" !== toggle.attr( "aria-disabled" ) ) {
+							$( "#submitdiv button[value=activate], #submitdiv button[value=deactivate]" ).trigger( "click" );
+						}
 					} );
 					function sync() {
 						var tag = tags[ modes[ scope.val() ] ] || [ "", "", "" ];
 						// A run-once snippet never stays active, so the toggle cannot turn it on. Run Once runs it.
+						// aria-disabled, not disabled: the toggle stays in the Tab order, and says why it is unavailable.
 						var once = ! toggle.hasClass( "is-on" ) && "single-use" === scope.val();
-						toggle.prop( "disabled", once ).children( ".screen-reader-text" ).prop( "hidden", once );
+						toggle.attr( { "aria-disabled": once ? "true" : null, "aria-describedby": once ? "slim-snippets-status-help" : null } )
+							.children( ".screen-reader-text" ).prop( "hidden", once );
 						$( "#submitdiv button[value=activate]" ).text( labels[ "single-use" === scope.val() ? 1 : 0 ] );
 						$( "#slim-snippets-tag-open" ).text( tag[0] ).prop( "hidden", ! tag[0] );
 						$( "#slim-snippets-tag-close" ).text( tag[1] ).prop( "hidden", ! tag[1] );
@@ -681,8 +687,9 @@ function slim_snippets_status_cell( $post ) {
  * Snippet box on the edit screen.
  */
 function slim_snippets_toggle_style() {
-	// Grey when inactive, blue when active, red after an error.
-	wp_add_inline_style( 'wp-admin', '.slim-toggle{display:inline-flex;align-items:center;gap:6px;color:#50575e;text-decoration:none}.slim-toggle.is-on{color:#1d2327}.slim-toggle-track{position:relative;flex:none;width:28px;height:16px;border-radius:8px;background:#8c8f94}.slim-toggle-track::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff}.is-on .slim-toggle-track{background:#2271b1}.is-on .slim-toggle-track::after{left:14px}.has-error .slim-toggle-track{background:#d63638}.slim-toggle:not(:disabled):hover .slim-toggle-track{filter:brightness(.85)}button.slim-toggle{padding:0;border:0;background:none;font:inherit;cursor:pointer}button.slim-toggle:focus{box-shadow:0 0 0 2px #2271b1;outline:2px solid transparent}button.slim-toggle:disabled{cursor:default}' );
+	// Grey when inactive, blue when active, red after an error. The button's padding keeps
+	// its focus ring off the text; the negative margin keeps the toggle in place.
+	wp_add_inline_style( 'wp-admin', '.slim-toggle{display:inline-flex;align-items:center;gap:6px;color:#50575e;text-decoration:none}.slim-toggle.is-on{color:#1d2327}.slim-toggle-track{position:relative;flex:none;width:28px;height:16px;border-radius:8px;background:#8c8f94}.slim-toggle-track::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff}.is-on .slim-toggle-track{background:#2271b1}.is-on .slim-toggle-track::after{left:14px}.has-error .slim-toggle-track{background:#d63638}.slim-toggle:not([aria-disabled=true]):hover .slim-toggle-track{filter:brightness(.85)}button.slim-toggle{margin:-2px -4px;padding:2px 4px;border:0;background:none;font:inherit;cursor:pointer}button.slim-toggle:focus{box-shadow:0 0 0 2px #2271b1;outline:2px solid transparent}button.slim-toggle[aria-disabled=true]{cursor:default}' );
 
 	// High Contrast mode would paint the track and knob in the page color; draw them in system colors.
 	wp_add_inline_style( 'wp-admin', '@media (forced-colors:active){.slim-toggle-track{forced-color-adjust:none;background:Canvas;outline:1px solid CanvasText}.slim-toggle-track::after{background:CanvasText}.is-on .slim-toggle-track{background:Highlight;outline-color:Highlight}.is-on .slim-toggle-track::after{background:HighlightText}}' );
