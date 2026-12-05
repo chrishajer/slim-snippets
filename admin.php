@@ -415,7 +415,7 @@ add_action(
 		// Export and Move to Trash apart from Deactivate, so one is not clicked for the
 		// other, and Export sits at the other end of the row from Move to Trash.
 		slim_snippets_toggle_style();
-		wp_add_inline_style( 'wp-admin', '#poststuff #submitdiv .inside{margin:6px 0 0;padding:0 12px 12px}#submitdiv .slim-snippets-status{display:flex;align-items:center;gap:8px}#submitdiv .slim-snippets-more{display:flex;justify-content:space-between;margin:20px -12px 0;padding:12px 12px 0;border-top:1px solid #dcdcde}#slim-snippets-editor .slim-snippets-tag{margin:4px 0;font-family:Consolas,Monaco,monospace;color:#646970}' );
+		wp_add_inline_style( 'wp-admin', '#poststuff #submitdiv .inside{margin:6px 0 0;padding:0 12px 12px}#submitdiv .slim-snippets-status{display:flex;align-items:center;gap:10px}#submitdiv .slim-snippets-more{display:flex;justify-content:space-between;margin:20px -12px 0;padding:12px 12px 0;border-top:1px solid #dcdcde}#slim-snippets-editor .slim-snippets-tag{margin:4px 0;font-family:Consolas,Monaco,monospace;color:#646970}' );
 
 		$modes = array(
 			'site-css'       => 'css',
