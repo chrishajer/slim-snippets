@@ -286,7 +286,7 @@ function slim_snippets_box( $post ) {
 	<p>
 		<label for="slim-snippets-priority"><strong><?php esc_html_e( 'Priority', 'slim-snippets' ); ?></strong></label><br>
 		<input type="number" id="slim-snippets-priority" name="menu_order" value="<?php echo esc_attr( $priority ); ?>" min="0" step="1" class="small-text" aria-describedby="slim-snippets-priority-desc">
-		<span class="description" id="slim-snippets-priority-desc"><?php esc_html_e( 'Lower runs sooner.', 'slim-snippets' ); ?></span>
+		<span class="description" id="slim-snippets-priority-desc"><?php esc_html_e( 'Lower runs earlier.', 'slim-snippets' ); ?></span>
 	</p>
 	<p>
 		<?php esc_html_e( 'Status:', 'slim-snippets' ); ?>
@@ -341,11 +341,13 @@ add_filter(
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in slim_snippets_form_ok().
 		$run_once = isset( $_POST['slim_snippets_scope'] ) && 'single-use' === sanitize_key( wp_unslash( $_POST['slim_snippets_scope'] ) );
 
-		// Saving keeps an active snippet active, except after a switch to run once:
-		// that would run the code, so it waits for a click on Run Once.
+		// Saving keeps an active snippet active, except one with the run-once scope
+		// (just switched, or stored that way by WP-CLI): kept active, it would run on
+		// the next request, so it is stored inactive and waits for a click on Run Once.
 		$GLOBALS['slim_snippets_pending'][ $id ] = array(
 			'activate'   => 'activate' === $action || ( 'save' === $action && $was_active && ! $run_once ),
 			'was_active' => $was_active,
+			'action'     => $action,
 		);
 
 		$data['post_status'] = 'draft';
@@ -378,8 +380,9 @@ add_action(
 				slim_snippets_notice( 'success', __( 'Snippet is active.', 'slim-snippets' ) );
 			}
 		} elseif ( $pending['was_active'] ) {
-			// Saving after a switch to run once stores it inactive (see wp_insert_post_data above).
-			slim_snippets_notice( 'success', 'single-use' === $scope ? __( 'Snippet is inactive. Click Run Once to run it.', 'slim-snippets' ) : __( 'Snippet is inactive.', 'slim-snippets' ) );
+			// Saving with the run-once scope stores it inactive (see wp_insert_post_data above).
+			// A click on Deactivate gets the plain notice, whatever the scope.
+			slim_snippets_notice( 'success', 'save' === $pending['action'] && 'single-use' === $scope ? __( 'Snippet is inactive. Click Run Once to run it.', 'slim-snippets' ) : __( 'Snippet is inactive.', 'slim-snippets' ) );
 		}
 	}
 );
@@ -428,16 +431,27 @@ add_action(
 					scope.on( "change", sync );
 					sync();
 					// Ask before leaving with unsaved changes. Core asks only when autosave
-					// runs, which is off here. Any save submits the form and skips this.
-					var fields = $( "#title, #slim-snippets-code, #slim-snippets-desc, #slim-snippets-scope, #slim-snippets-priority, [name^=tax_input]" );
+					// runs, which is off here.
+					var fields = $( "#title, #slim-snippets-code, #slim-snippets-desc, #slim-snippets-scope, #slim-snippets-priority, [name^=tax_input], [name^=newtag]" );
 					function state() {
 						$( "#slim-snippets-editor .CodeMirror" ).each( function () { this.CodeMirror.save(); } );
 						return fields.serialize();
 					}
-					var saved = state(), saving = false;
-					$( "#post" ).on( "submit", function () { saving = true; } );
+					// A submit counts as saved, so leaving the page for the save does not ask.
+					// If another handler stops the submit, nothing was saved. If the user
+					// stops the request instead, later changes still ask.
+					var saved = state();
+					$( "#post" ).on( "submit", function ( event ) {
+						var before = saved;
+						saved = state();
+						setTimeout( function () {
+							if ( event.isDefaultPrevented() || ( event.originalEvent && event.originalEvent.defaultPrevented ) ) {
+								saved = before;
+							}
+						} );
+					} );
 					window.addEventListener( "beforeunload", function ( event ) {
-						if ( ! saving && state() !== saved ) {
+						if ( state() !== saved ) {
 							event.preventDefault();
 							event.returnValue = "";
 						}
@@ -770,11 +784,6 @@ function slim_snippets_upgrade() {
 	);
 	if ( $tags && ! is_wp_error( $tags ) ) {
 		wp_update_term_count_now( $tags, 'slim_snippet_tag' );
-	}
-	// Before 1.6.1, errors saved while Code Snippets was active stayed after it
-	// was deactivated.
-	if ( ! defined( 'CODE_SNIPPETS_FILE' ) ) {
-		slim_snippets_clear_cs_errors();
 	}
 	update_option( 'slim_snippets_version', SLIM_SNIPPETS_VERSION, true );
 }

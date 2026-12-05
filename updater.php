@@ -76,13 +76,6 @@ function slim_snippets_latest_release() {
 			$compat[ $key ] = $match[1];
 		}
 	}
-	// As on WordPress.org, "Tested up to: 7.1" covers every 7.1.x release. Without
-	// the -RC1 or -beta2 part, as Dashboard > Updates compares it: 7.1.6-RC1 is 7.1.6.
-	$wp = preg_replace( '/-.*$/', '', get_bloginfo( 'version' ) );
-	if ( isset( $compat['tested'] ) && 0 === strpos( $wp, $compat['tested'] . '.' ) ) {
-		$compat['tested'] = $wp;
-	}
-
 	return array(
 		'version' => ltrim( (string) $data['tag_name'], 'vV' ),
 		'package' => $package,
@@ -110,14 +103,23 @@ function slim_snippets_update_check( $update, $plugin_data, $plugin_file ) {
 	if ( ! $release ) {
 		return $update;
 	}
+	// As on WordPress.org, "Tested up to: 7.1" covers every 7.1.x release.
+	// Dashboard > Updates compares it with the site's version (without -RC1) and
+	// with the offered core update, which can be newer (7.1.6) or a pre-release
+	// (7.2-RC1, lower than 7.2): 7.1.999 covers all of 7.1.x and none of 7.2.
+	$compat = $release['compat'];
+	if ( isset( $compat['tested'] ) && preg_match( '/^\d+\.\d+$/', $compat['tested'] ) ) {
+		$compat['tested'] .= '.999';
+	}
 	return array(
 		'slug'    => 'slim-snippets',
 		'version' => $release['version'],
 		'package' => $release['package'],
 		'url'     => 'https://github.com/' . SLIM_SNIPPETS_REPO,
-		// Shown next to the plugin on Dashboard > Updates.
-		'icons'   => array( 'svg' => plugins_url( 'icon.svg', SLIM_SNIPPETS_FILE ) ),
-	) + $release['compat'];
+		// Shown next to the plugin on Dashboard > Updates. Without http: or https:,
+		// so a check run by WP-Cron or WP-CLI cannot store an http URL for an https screen.
+		'icons'   => array( 'svg' => preg_replace( '#^https?:#', '', plugins_url( 'icon.svg', SLIM_SNIPPETS_FILE ) ) ),
+	) + $compat;
 }
 
 /**
@@ -137,6 +139,14 @@ function slim_snippets_update_details( $result, $action, $args ) {
 		// Not false: WordPress would then show a WordPress.org plugin with the same slug.
 		return new WP_Error( 'slim_snippets_github', __( 'Could not get the latest release from GitHub.', 'slim-snippets' ) );
 	}
+	// This window prints "Tested up to", so 7.1 is shown as the site's 7.1.x
+	// version. It compares that with the site's full version: 7.1.6-RC1 is
+	// lower than 7.1.6, so a release candidate counts as tested.
+	$compat = $release['compat'];
+	$wp     = preg_replace( '/-.*$/', '', get_bloginfo( 'version' ) );
+	if ( isset( $compat['tested'] ) && 0 === strpos( $wp, $compat['tested'] . '.' ) ) {
+		$compat['tested'] = $wp;
+	}
 	return (object) ( array(
 		'name'          => 'Slim Snippets',
 		'slug'          => 'slim-snippets',
@@ -146,5 +156,5 @@ function slim_snippets_update_details( $result, $action, $args ) {
 		'download_link' => $release['package'],
 		// WordPress filters this HTML with wp_kses() before showing it.
 		'sections'      => array( 'changelog' => $release['notes'] ),
-	) + $release['compat'] );
+	) + $compat );
 }

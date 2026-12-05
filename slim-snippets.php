@@ -3,7 +3,7 @@
  * Plugin Name:       Slim Snippets
  * Plugin URI:        https://github.com/chrishajer/slim-snippets
  * Description:       Run PHP, CSS, JavaScript, and HTML snippets without editing functions.php. Migrate from the Code Snippets plugin or import its exports.
- * Version:           1.6.2
+ * Version:           1.6.3
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Chris Hajer
@@ -22,7 +22,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SLIM_SNIPPETS_VERSION', '1.6.2' );
+define( 'SLIM_SNIPPETS_VERSION', '1.6.3' );
 define( 'SLIM_SNIPPETS_FILE', __FILE__ );
 
 /**
@@ -307,7 +307,7 @@ function slim_snippets_run() {
 		if ( $exists ) {
 			// Not translated: like the other run-time errors, this is written before
 			// translations load. The first error is kept until the next save, or
-			// until Code Snippets is deactivated (slim_snippets_clear_cs_errors()).
+			// until Code Snippets is gone (slim_snippets_clear_stale_cs_errors()).
 			add_post_meta( $id, '_slim_snippets_error', SLIM_SNIPPETS_CS_ERROR . ': ' . $exists . ' already exists', true );
 			continue;
 		}
@@ -343,16 +343,20 @@ function slim_snippets_clear_cs_errors() {
 	}
 }
 
-// ponytail: network-deactivating Code Snippets on multisite clears only the
-// current site; the other sites keep the errors until a snippet is saved.
-add_action(
-	'deactivated_plugin',
-	static function ( $plugin ) {
-		if ( defined( 'CODE_SNIPPETS_FILE' ) && plugin_basename( CODE_SNIPPETS_FILE ) === $plugin ) {
-			slim_snippets_clear_cs_errors();
-		}
+/**
+ * Clear those errors on the snippets screens, where they are shown, once Code
+ * Snippets is no longer loaded. That covers every way it can go: deactivated,
+ * network-deactivated (each site clears its own), or its folder deleted, which
+ * deactivates it without the deactivated_plugin hook.
+ *
+ * @param WP_Screen $screen Current admin screen.
+ */
+function slim_snippets_clear_stale_cs_errors( $screen ) {
+	if ( 'slim_snippet' === $screen->post_type && ! defined( 'CODE_SNIPPETS_FILE' ) ) {
+		slim_snippets_clear_cs_errors();
 	}
-);
+}
+add_action( 'current_screen', 'slim_snippets_clear_stale_cs_errors' );
 
 /**
  * Print a CSS, JavaScript, or HTML snippet.
