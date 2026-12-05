@@ -281,8 +281,8 @@ function slim_snippets_box( $post ) {
 	// saves the code too. Not a submit button: Enter in a field would click it, not
 	// Save. Without JavaScript, the status shows as text.
 	?>
-	<p>
-		<strong><?php esc_html_e( 'Status', 'slim-snippets' ); ?></strong><br>
+	<p class="slim-snippets-status">
+		<strong><?php esc_html_e( 'Status', 'slim-snippets' ); ?></strong>
 		<button type="button" class="slim-toggle hide-if-no-js<?php echo ( $active ? ' is-on' : '' ) . ( $error ? ' has-error' : '' ); ?>"><span class="slim-toggle-track" aria-hidden="true"></span><?php echo esc_html( $state ); ?><span class="screen-reader-text">: <?php echo $active ? esc_html__( 'Deactivate', 'slim-snippets' ) : esc_html__( 'Activate', 'slim-snippets' ); ?></span></button>
 		<strong class="hide-if-js"><?php echo esc_html( $state ); ?></strong>
 	</p>
@@ -413,7 +413,7 @@ add_action(
 		// Export and Move to Trash apart from Deactivate, so one is not clicked for the
 		// other, and Export sits at the other end of the row from Move to Trash.
 		slim_snippets_toggle_style();
-		wp_add_inline_style( 'wp-admin', '#poststuff #submitdiv .inside{margin:6px 0 0;padding:0 12px 12px}#submitdiv .slim-snippets-more{display:flex;justify-content:space-between;margin:20px -12px 0;padding:12px 12px 0;border-top:1px solid #dcdcde}#slim-snippets-editor .slim-snippets-tag{margin:4px 0;font-family:Consolas,Monaco,monospace;color:#646970}' );
+		wp_add_inline_style( 'wp-admin', '#poststuff #submitdiv .inside{margin:6px 0 0;padding:0 12px 12px}#submitdiv .slim-snippets-status{display:flex;align-items:center;gap:8px}#submitdiv .slim-snippets-more{display:flex;justify-content:space-between;margin:20px -12px 0;padding:12px 12px 0;border-top:1px solid #dcdcde}#slim-snippets-editor .slim-snippets-tag{margin:4px 0;font-family:Consolas,Monaco,monospace;color:#646970}' );
 
 		$modes = array(
 			'site-css'       => 'css',
