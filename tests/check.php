@@ -17,12 +17,17 @@ require_once dirname( SLIM_SNIPPETS_FILE ) . '/admin.php';
 
 $slim_made    = array();
 $slim_cs_rows = array(); // Rows added to Code Snippets' tables: array( table, id ).
+$slim_users   = array();
 $slim_fail    = 0;
 
 // Delete everything this script made, even if a check dies with a fatal error.
 register_shutdown_function(
-	function () use ( &$slim_made, &$slim_cs_rows ) {
+	function () use ( &$slim_made, &$slim_cs_rows, &$slim_users ) {
 		global $wpdb;
+		// Users are only made after wp-admin/includes/admin.php is loaded.
+		foreach ( $slim_users as $id ) {
+			is_multisite() ? wpmu_delete_user( $id ) : wp_delete_user( $id );
+		}
 		foreach ( $slim_cs_rows as list( $table, $id ) ) {
 			$wpdb->delete( $table, array( 'id' => $id ) );
 		}
@@ -1070,6 +1075,48 @@ $columns = function ( $view ) {
 $check(
 	! in_array( 'slim_status', $columns( 'trash' ), true ) && in_array( 'slim_status', $columns( null ), true ) && in_array( 'slim_status', $columns( 'draft' ), true ),
 	'Status column is left out of the Trash view only'
+);
+
+// 48. Activate, Deactivate, Duplicate, Export, Import, and Migrate refuse an
+// admin with a bad nonce, and an Editor and a Subscriber with a good one.
+// wp_die() and redirects throw here instead of exiting, so a request that gets
+// through fails the check (Export would end the script before ALL PASSED).
+$admin  = get_current_user_id();
+$target = $make( '// permission check' );
+$before = $latest();
+foreach ( array( 'editor', 'subscriber' ) as $role ) {
+	$slim_users[] = wp_insert_user( array( 'user_login' => 'slim_check_' . $role . wp_rand(), 'user_pass' => wp_generate_password(), 'role' => $role ) );
+}
+$stop = function ( $message ) {
+	throw new RuntimeException( is_string( $message ) ? $message : 'wp_die' );
+};
+$die  = fn() => $stop;
+add_filter( 'wp_die_handler', $die, PHP_INT_MAX );
+add_filter( 'wp_redirect', $stop );
+$_GET['ids'] = (string) $target;
+$wrong       = array();
+foreach ( array( 'activate' => 'row', 'deactivate' => 'row', 'duplicate' => 'row', 'export' => 'row', 'import' => 'import', 'migrate' => 'migrate' ) as $name => $nonce ) {
+	foreach ( array_merge( array( $admin ), $slim_users ) as $user ) {
+		wp_set_current_user( $user );
+		$_REQUEST['_wpnonce'] = $admin === $user ? 'bad' : wp_create_nonce( "slim_snippets_$nonce" );
+		try {
+			do_action( "admin_post_slim_snippets_$name" );
+			$got = 'not refused';
+		} catch ( RuntimeException $e ) {
+			$got = $e->getMessage();
+		}
+		if ( false === strpos( $got, $admin === $user ? 'link you followed has expired' : 'not allowed' ) ) {
+			$wrong[] = "$name as user $user: $got";
+		}
+	}
+}
+remove_filter( 'wp_die_handler', $die, PHP_INT_MAX );
+remove_filter( 'wp_redirect', $stop );
+unset( $_GET['ids'], $_REQUEST['_wpnonce'] );
+wp_set_current_user( $admin );
+$check(
+	! $wrong && 'draft' === get_post_status( $target ) && $before === $latest(),
+	'Bad nonce, Editor, and Subscriber are refused' . ( $wrong ? ': ' . implode( '; ', $wrong ) : '' )
 );
 
 echo $slim_fail ? "\n$slim_fail FAILED\n" : "\nALL PASSED\n";
