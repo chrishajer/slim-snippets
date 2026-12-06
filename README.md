@@ -13,6 +13,7 @@ Slim Snippets keeps the parts of a snippets plugin that matter and leaves out th
 - **Fast.** Active snippets are stored in one autoloaded option, so running them adds no database queries.
 - **Title, code, description, and tags** for each snippet.
 - **Status toggle** on the snippets list: click it to activate or deactivate a snippet. Run-once snippets get a Run Once button instead.
+- **Duplicate** a snippet from the snippets list. The copy is inactive, with "(Copy)" after its name, and opens for editing.
 - **List views:** All, Active, Inactive, Recently Active (snippets deactivated in the last 7 days), and Trash.
 - Sorting, search, and revisions, using WordPress functionality.
 - **Import and export as JSON** in the same format as Code Snippets, so you can move PHP, CSS, JavaScript, and HTML snippets between the two plugins in either direction. Import several files at once, and choose whether the snippets arrive inactive (the default), keep the status from the file, or are all activated.

@@ -1012,8 +1012,29 @@ $check(
 	'Error in another snippet names the calling line: ' . wp_json_encode( $lines )
 );
 
-// 44. The list's row actions are Edit, Export, then Trash. Quick Edit is removed.
+// 44. The list's row actions are Edit, Duplicate, Export, then Trash. Quick Edit is removed.
 $row = array_keys( apply_filters( 'post_row_actions', array( 'edit' => 'e', 'inline hide-if-no-js' => 'q', 'trash' => 't' ), get_post( $box_on ) ) );
-$check( array( 'edit', 'slim_export', 'trash' ) === $row, 'Row actions order: ' . implode( ', ', $row ) );
+$check( array( 'edit', 'slim_duplicate', 'slim_export', 'trash' ) === $row, 'Row actions order: ' . implode( ', ', $row ) );
+
+// 45. Duplicate copies every field into an inactive snippet named "<name> (Copy)",
+// and leaves the original active. An untitled snippet's copy is named after the original's ID.
+slim_snippets_activate( $good );
+list( $state, , $dup ) = slim_snippets_duplicate( $good );
+$slim_made[]           = $dup;
+$orig                  = slim_snippets_export_data( array( $good ) )['snippets'][0];
+$got                   = slim_snippets_export_data( array( $dup ) )['snippets'][0];
+$fields                = array_flip( array( 'desc', 'code', 'tags', 'scope', 'priority' ) );
+$check(
+	'imported' === $state && 'draft' === get_post_status( $dup ) && ! $in_index( $dup ) && 'publish' === get_post_status( $good )
+	&& $orig['name'] . ' (Copy)' === $got['name'] && array_intersect_key( $got, $fields ) === array_intersect_key( $orig, $fields ),
+	'Duplicate: inactive copy with every field, original still active'
+);
+$untitled              = $make( 'body { color: red; }', 'site-css', array( 'post_title' => '' ) );
+list( , , $dup )       = slim_snippets_duplicate( $untitled );
+$slim_made[]           = $dup;
+$check(
+	"Snippet $untitled (Copy)" === get_post_field( 'post_title', $dup ) && 'site-css' === slim_snippets_scope( $dup ),
+	'Duplicate of an untitled snippet: ' . get_post_field( 'post_title', $dup )
+);
 
 echo $slim_fail ? "\n$slim_fail FAILED\n" : "\nALL PASSED\n";
