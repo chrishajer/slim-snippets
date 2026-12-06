@@ -2,6 +2,9 @@
 
 Every release, newest first. `readme.txt` lists only the current release.
 
+= 1.6.7 | 2026-12-05 =
+* Updated the links under each snippet name to show Edit first.
+
 = 1.6.6 | 2026-12-05 =
 * Updated the keyboard help above the code editor to show on touch devices.
 * Fixed the Snippet box buttons falling below the box before WordPress 7.0.

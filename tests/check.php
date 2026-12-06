@@ -1012,4 +1012,8 @@ $check(
 	'Error in another snippet names the calling line: ' . wp_json_encode( $lines )
 );
 
+// 44. The list's row actions are Edit, Export, then Trash. Quick Edit is removed.
+$row = array_keys( apply_filters( 'post_row_actions', array( 'edit' => 'e', 'inline hide-if-no-js' => 'q', 'trash' => 't' ), get_post( $box_on ) ) );
+$check( array( 'edit', 'slim_export', 'trash' ) === $row, 'Row actions order: ' . implode( ', ', $row ) );
+
 echo $slim_fail ? "\n$slim_fail FAILED\n" : "\nALL PASSED\n";
