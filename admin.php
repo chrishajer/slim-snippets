@@ -684,7 +684,7 @@ add_action( 'slim_snippet_tag_pre_edit_form', 'slim_snippets_hide_tag_descriptio
 add_filter(
 	'manage_slim_snippet_posts_columns',
 	function ( $columns ) {
-		return array(
+		$columns = array(
 			'cb'                        => $columns['cb'],
 			'slim_status'               => __( 'Status', 'slim-snippets' ),
 			'title'                     => __( 'Name', 'slim-snippets' ),
@@ -695,6 +695,12 @@ add_filter(
 			'slim_created'              => __( 'Created', 'slim-snippets' ),
 			'slim_modified'             => __( 'Modified', 'slim-snippets' ),
 		);
+		// Trashed snippets have no on/off state, so the column would be empty.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- View check.
+		if ( isset( $_GET['post_status'] ) && 'trash' === $_GET['post_status'] ) {
+			unset( $columns['slim_status'] );
+		}
+		return $columns;
 	}
 );
 
