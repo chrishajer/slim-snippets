@@ -4,7 +4,7 @@ Tags: snippets, php, css, javascript, html
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.7.1
+Stable tag: 1.7.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -100,7 +100,7 @@ Thank you to the Code Snippets authors.
 
 == Changelog ==
 
-= 1.7.1 | 2026-12-06 =
-* Fixed duplicated snippet names dropping some characters.
+= 1.7.2 | 2026-12-06 =
+* Removed the empty Status column from the Trash view.
 
 Older versions are listed in `changelog.txt`.
