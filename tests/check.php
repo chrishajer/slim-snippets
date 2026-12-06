@@ -1017,24 +1017,47 @@ $row = array_keys( apply_filters( 'post_row_actions', array( 'edit' => 'e', 'inl
 $check( array( 'edit', 'slim_duplicate', 'slim_export', 'trash' ) === $row, 'Row actions order: ' . implode( ', ', $row ) );
 
 // 45. Duplicate copies every field into an inactive snippet named "<name> (Copy)",
-// and leaves the original active. An untitled snippet's copy is named after the original's ID.
+// and leaves the original active. The name is copied as stored, tags and "%2F"
+// included. An untitled snippet's copy is named after the original's ID.
 slim_snippets_activate( $good );
-list( $state, , $dup ) = slim_snippets_duplicate( $good );
-$slim_made[]           = $dup;
-$orig                  = slim_snippets_export_data( array( $good ) )['snippets'][0];
-$got                   = slim_snippets_export_data( array( $dup ) )['snippets'][0];
-$fields                = array_flip( array( 'desc', 'code', 'tags', 'scope', 'priority' ) );
+$dup         = slim_snippets_duplicate( $good );
+$slim_made[] = $dup;
+$orig        = slim_snippets_export_data( array( $good ) )['snippets'][0];
+$got         = slim_snippets_export_data( array( $dup ) )['snippets'][0];
+$fields      = array_flip( array( 'desc', 'code', 'tags', 'scope', 'priority' ) );
 $check(
-	'imported' === $state && 'draft' === get_post_status( $dup ) && ! $in_index( $dup ) && 'publish' === get_post_status( $good )
+	is_int( $dup ) && 'draft' === get_post_status( $dup ) && ! $in_index( $dup ) && 'publish' === get_post_status( $good )
 	&& $orig['name'] . ' (Copy)' === $got['name'] && array_intersect_key( $got, $fields ) === array_intersect_key( $orig, $fields ),
 	'Duplicate: inactive copy with every field, original still active'
 );
-$untitled              = $make( 'body { color: red; }', 'site-css', array( 'post_title' => '' ) );
-list( , , $dup )       = slim_snippets_duplicate( $untitled );
-$slim_made[]           = $dup;
+$named       = $make( '// named', 'admin', array( 'post_title' => 'Add <head> tag for %2F  URLs' ) );
+$title       = get_post_field( 'post_title', $named );
+$dup         = slim_snippets_duplicate( $named );
+$slim_made[] = $dup;
+$check(
+	false !== strpos( $title, '<head>' ) && $title . ' (Copy)' === get_post_field( 'post_title', $dup ) && 'admin' === slim_snippets_scope( $dup ),
+	'Duplicate keeps the name as stored: ' . get_post_field( 'post_title', $dup )
+);
+$untitled    = $make( 'body { color: red; }', 'site-css', array( 'post_title' => '' ) );
+$dup         = slim_snippets_duplicate( $untitled );
+$slim_made[] = $dup;
 $check(
 	"Snippet $untitled (Copy)" === get_post_field( 'post_title', $dup ) && 'site-css' === slim_snippets_scope( $dup ),
 	'Duplicate of an untitled snippet: ' . get_post_field( 'post_title', $dup )
+);
+
+// 46. Duplicate refuses a snippet in the Trash, another post type, and more than one ID.
+$trashed = $make( '// trashed' );
+wp_trash_post( $trashed );
+$page        = wp_insert_post( array( 'post_type' => 'page', 'post_title' => 'slim check page', 'post_status' => 'draft' ) );
+$slim_made[] = $page;
+$before      = $latest();
+slim_snippets_do_action( 'slim_snippets_duplicate', array( $good, $named ) );
+$notices = (array) get_transient( 'slim_snippets_notices_' . get_current_user_id() );
+$check(
+	is_wp_error( slim_snippets_duplicate( $trashed ) ) && is_wp_error( slim_snippets_duplicate( $page ) ) && is_wp_error( slim_snippets_duplicate( 0 ) )
+	&& $before === $latest() && 'error' === end( $notices )[0],
+	'Duplicate refuses a trashed snippet, a page, and several IDs'
 );
 
 echo $slim_fail ? "\n$slim_fail FAILED\n" : "\nALL PASSED\n";

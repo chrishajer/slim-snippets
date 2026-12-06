@@ -1121,13 +1121,13 @@ function slim_snippets_do_action( $action, $ids ) {
 			slim_snippets_download( $ids );
 			break;
 
-		// A row action, so one snippet.
+		// A row action: exactly one snippet.
 		case 'slim_snippets_duplicate':
-			$id                          = (int) reset( $ids );
-			list( $state, $note, $copy ) = slim_snippets_duplicate( $id );
-			if ( 'imported' !== $state ) {
+			$id   = 1 === count( $ids ) ? (int) reset( $ids ) : 0;
+			$copy = slim_snippets_duplicate( $id );
+			if ( is_wp_error( $copy ) ) {
 				/* translators: %s: reason */
-				slim_snippets_notice( 'error', sprintf( __( 'The snippet was not duplicated: %s', 'slim-snippets' ), $note ) );
+				slim_snippets_notice( 'error', sprintf( __( 'The snippet was not duplicated: %s', 'slim-snippets' ), $copy->get_error_message() ) );
 				break;
 			}
 			/* translators: 1: name of the copy, 2: name of the original snippet */
@@ -1342,19 +1342,36 @@ function slim_snippets_import_snippet( $snippet, $from_code_snippets = false, $k
 /**
  * Copy a snippet as an inactive snippet named "<name> (Copy)", the suffix
  * WordPress uses when it duplicates a post. Same code, description, scope,
- * priority, and tags.
+ * priority, and tags. The name is copied as stored, not sanitized like an
+ * imported one, so text like "<head>" stays.
  *
  * @param int $id Snippet ID.
- * @return array{0: string, 1: string, 2: int} Result of slim_snippets_import_snippet().
+ * @return int|WP_Error The copy's ID.
  */
 function slim_snippets_duplicate( $id ) {
-	$snippets = slim_snippets_export_data( array( $id ) )['snippets'];
-	if ( ! $snippets ) {
-		return array( 'error', __( 'Snippet not found.', 'slim-snippets' ), 0 );
+	$post = $id ? get_post( $id ) : null;
+	if ( ! $post || 'slim_snippet' !== $post->post_type || 'trash' === $post->post_status ) {
+		return new WP_Error( 'slim_snippets_not_found', __( 'Snippet not found.', 'slim-snippets' ) );
 	}
-	/* translators: %s: snippet name */
-	$snippets[0]['name'] = sprintf( __( '%s (Copy)', 'slim-snippets' ), slim_snippets_name( $id ) );
-	return slim_snippets_import_snippet( $snippets[0] );
+	$copy = wp_insert_post(
+		wp_slash(
+			array(
+				'post_type'    => 'slim_snippet',
+				'post_status'  => 'draft',
+				/* translators: %s: snippet name */
+				'post_title'   => sprintf( __( '%s (Copy)', 'slim-snippets' ), slim_snippets_name( $id ) ),
+				'post_excerpt' => $post->post_excerpt,
+				'post_content' => $post->post_content,
+				'menu_order'   => $post->menu_order,
+				'meta_input'   => array( '_slim_snippets_scope' => slim_snippets_scope( $id ) ),
+			)
+		),
+		true
+	);
+	if ( ! is_wp_error( $copy ) ) {
+		wp_set_post_terms( $copy, wp_get_post_terms( $id, 'slim_snippet_tag', array( 'fields' => 'ids' ) ), 'slim_snippet_tag' );
+	}
+	return $copy;
 }
 
 /**
