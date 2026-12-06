@@ -1038,7 +1038,9 @@ add_filter(
 			esc_html( slim_snippets_name( $post->ID ) )
 		);
 
-		return array( 'slim_export' => $export ) + $actions;
+		// Edit first, as the most used, then Export and core's Trash.
+		$edit = isset( $actions['edit'] ) ? array( 'edit' => $actions['edit'] ) : array();
+		return $edit + array( 'slim_export' => $export ) + $actions;
 	},
 	10,
 	2
