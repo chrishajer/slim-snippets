@@ -1119,4 +1119,16 @@ $check(
 	'Bad nonce, Editor, and Subscriber are refused' . ( $wrong ? ': ' . implode( '; ', $wrong ) : '' )
 );
 
+// 49. Tags get core's tag messages ("Tag added."), and the Settings checkbox
+// is in a fieldset whose legend is its row heading, as on core's settings.
+$tag_messages = apply_filters( 'term_updated_messages', array( 'post_tag' => array( 1 => 'Tag added.' ) ) );
+ob_start();
+slim_snippets_settings_page();
+$settings_html = ob_get_clean();
+$check(
+	'Tag added.' === ( $tag_messages['slim_snippet_tag'][1] ?? '' )
+	&& preg_match( '#<fieldset>\s*<legend class="screen-reader-text"><span>Clean up</span></legend>\s*<label><input type="checkbox" name="slim_snippets_delete_data"#', $settings_html ),
+	'Tag messages say Tag; Clean up checkbox has a legend'
+);
+
 echo $slim_fail ? "\n$slim_fail FAILED\n" : "\nALL PASSED\n";
