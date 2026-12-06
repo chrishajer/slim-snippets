@@ -4,7 +4,7 @@ Tags: snippets, php, css, javascript, html
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.6.6
+Stable tag: 1.6.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -99,14 +99,7 @@ Thank you to the Code Snippets authors.
 
 == Changelog ==
 
-= 1.6.6 | 2026-12-05 =
-* Updated the keyboard help above the code editor to show on touch devices.
-* Fixed the Snippet box buttons falling below the box before WordPress 7.0.
-* Fixed the code editor highlighting the wrong line for an error from another snippet.
-* Fixed the Save button text contrast on inactive snippets.
-* Fixed the next step under an error not following the Scope menu.
-* Fixed Export saved version saving an error page as a file.
-* Fixed a double-click on Run Once running the code twice.
-* Fixed the error line highlight in High Contrast mode.
+= 1.6.7 | 2026-12-05 =
+* Updated the links under each snippet name to show Edit first.
 
 Older versions are listed in `changelog.txt`.
