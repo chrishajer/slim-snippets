@@ -2,6 +2,9 @@
 
 Every release, newest first. `readme.txt` lists only the current release.
 
+= 1.7.0 | 2026-12-06 =
+* Added a Duplicate link under each snippet name.
+
 = 1.6.7 | 2026-12-05 =
 * Updated the links under each snippet name to show Edit first.
 
