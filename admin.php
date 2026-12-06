@@ -1011,7 +1011,7 @@ add_filter(
 /**
  * URL for a row action.
  *
- * @param string     $action activate, deactivate or export.
+ * @param string     $action activate, deactivate, duplicate, or export.
  * @param int|string $ids    Snippet ID(s), comma separated, or 'all'.
  * @return string
  */
@@ -1031,16 +1031,21 @@ add_filter(
 		}
 
 		// Activate and Deactivate are the toggle in the Status column.
-		$export = sprintf(
-			'<a href="%s">%s<span class="screen-reader-text"> "%s"</span></a>',
-			esc_url( slim_snippets_action_url( 'export', $post->ID ) ),
-			esc_html__( 'Export', 'slim-snippets' ),
-			esc_html( slim_snippets_name( $post->ID ) )
-		);
+		$link = function ( $action, $label ) use ( $post ) {
+			return sprintf(
+				'<a href="%s">%s<span class="screen-reader-text"> "%s"</span></a>',
+				esc_url( slim_snippets_action_url( $action, $post->ID ) ),
+				esc_html( $label ),
+				esc_html( slim_snippets_name( $post->ID ) )
+			);
+		};
 
-		// Edit first, as the most used, then Export and core's Trash.
+		// Edit first, as the most used, then Duplicate, Export, and core's Trash.
 		$edit = isset( $actions['edit'] ) ? array( 'edit' => $actions['edit'] ) : array();
-		return $edit + array( 'slim_export' => $export ) + $actions;
+		return $edit + array(
+			'slim_duplicate' => $link( 'duplicate', __( 'Duplicate', 'slim-snippets' ) ),
+			'slim_export'    => $link( 'export', __( 'Export', 'slim-snippets' ) ),
+		) + $actions;
 	},
 	10,
 	2
@@ -1072,7 +1077,7 @@ add_filter(
 	3
 );
 
-foreach ( array( 'activate', 'deactivate', 'export' ) as $slim_snippets_action ) {
+foreach ( array( 'activate', 'deactivate', 'duplicate', 'export' ) as $slim_snippets_action ) {
 	add_action(
 		'admin_post_slim_snippets_' . $slim_snippets_action,
 		function () use ( $slim_snippets_action ) {
@@ -1099,7 +1104,8 @@ foreach ( array( 'activate', 'deactivate', 'export' ) as $slim_snippets_action )
 unset( $slim_snippets_action );
 
 /**
- * Run a row or bulk action. Export sends a file and exits.
+ * Run a row or bulk action. Export sends a file and exits; Duplicate opens
+ * the copy's edit screen and exits.
  *
  * @param string $action Action name.
  * @param int[]  $ids    Snippet IDs.
@@ -1114,6 +1120,20 @@ function slim_snippets_do_action( $action, $ids ) {
 		case 'slim_snippets_export':
 			slim_snippets_download( $ids );
 			break;
+
+		// A row action, so one snippet.
+		case 'slim_snippets_duplicate':
+			$id                          = (int) reset( $ids );
+			list( $state, $note, $copy ) = slim_snippets_duplicate( $id );
+			if ( 'imported' !== $state ) {
+				/* translators: %s: reason */
+				slim_snippets_notice( 'error', sprintf( __( 'The snippet was not duplicated: %s', 'slim-snippets' ), $note ) );
+				break;
+			}
+			/* translators: 1: name of the copy, 2: name of the original snippet */
+			slim_snippets_notice( 'success', sprintf( __( '"%1$s" is an inactive copy of "%2$s".', 'slim-snippets' ), slim_snippets_name( $copy ), slim_snippets_name( $id ) ) );
+			wp_safe_redirect( admin_url( 'post.php?post=' . $copy . '&action=edit' ) );
+			exit;
 
 		// One snippet is named in the notice, so a screen reader user hears which one changed.
 		case 'slim_snippets_activate':
@@ -1317,6 +1337,24 @@ function slim_snippets_import_snippet( $snippet, $from_code_snippets = false, $k
 		return array( 'trash', '', $id );
 	}
 	return array( 'imported', '', $id );
+}
+
+/**
+ * Copy a snippet as an inactive snippet named "<name> (Copy)", the suffix
+ * WordPress uses when it duplicates a post. Same code, description, scope,
+ * priority, and tags.
+ *
+ * @param int $id Snippet ID.
+ * @return array{0: string, 1: string, 2: int} Result of slim_snippets_import_snippet().
+ */
+function slim_snippets_duplicate( $id ) {
+	$snippets = slim_snippets_export_data( array( $id ) )['snippets'];
+	if ( ! $snippets ) {
+		return array( 'error', __( 'Snippet not found.', 'slim-snippets' ), 0 );
+	}
+	/* translators: %s: snippet name */
+	$snippets[0]['name'] = sprintf( __( '%s (Copy)', 'slim-snippets' ), slim_snippets_name( $id ) );
+	return slim_snippets_import_snippet( $snippets[0] );
 }
 
 /**
