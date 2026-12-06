@@ -1060,4 +1060,16 @@ $check(
 	'Duplicate refuses a trashed snippet, a page, and several IDs'
 );
 
+// 47. The Trash view leaves out the empty Status column; the other views keep it.
+$columns = function ( $view ) {
+	$_GET['post_status'] = $view;
+	$keys                = array_keys( apply_filters( 'manage_slim_snippet_posts_columns', array( 'cb' => '' ) ) );
+	unset( $_GET['post_status'] );
+	return $keys;
+};
+$check(
+	! in_array( 'slim_status', $columns( 'trash' ), true ) && in_array( 'slim_status', $columns( null ), true ) && in_array( 'slim_status', $columns( 'draft' ), true ),
+	'Status column is left out of the Trash view only'
+);
+
 echo $slim_fail ? "\n$slim_fail FAILED\n" : "\nALL PASSED\n";
