@@ -299,16 +299,24 @@ function slim_snippets_box( $post ) {
 			// test fails.
 			?>
 			<?php if ( 0 !== strpos( $error, SLIM_SNIPPETS_CS_ERROR ) ) : ?>
-				<p class="description">
-					<?php
-					if ( $active ) {
-						esc_html_e( 'This snippet is still active. Saving tests the code again, and turns the snippet off if the test fails.', 'slim-snippets' );
-					} elseif ( 'single-use' === $scope ) {
-						esc_html_e( 'This snippet is inactive. Fix the code, then click Run Once to test it again.', 'slim-snippets' );
-					} else {
-						esc_html_e( 'This snippet is inactive. Fix the code, then click Activate to test it again.', 'slim-snippets' );
-					}
-					?>
+				<?php
+				// One sentence for other scopes and one for run once; the 'post' script
+				// shows the one that matches the Scope menu. Saving an active snippet with
+				// the run-once scope stores it inactive without testing it.
+				$next = $active
+					? array(
+						__( 'This snippet is still active. Saving tests the code again, and turns the snippet off if the test fails.', 'slim-snippets' ),
+						__( 'This snippet is still active. Saving turns it off without testing it. Then click Run Once to run it.', 'slim-snippets' ),
+					)
+					: array(
+						__( 'This snippet is inactive. Fix the code, then click Activate to test it again.', 'slim-snippets' ),
+						__( 'This snippet is inactive. Fix the code, then click Run Once to test it again.', 'slim-snippets' ),
+					);
+				?>
+				<p class="description" id="slim-snippets-error-next">
+					<?php foreach ( $next as $once => $sentence ) : ?>
+						<span data-once="<?php echo (int) $once; ?>"<?php echo ( 1 === $once ) !== ( 'single-use' === $scope ) ? ' hidden' : ''; ?>><?php echo esc_html( $sentence ); ?></span>
+					<?php endforeach; ?>
 				</p>
 			<?php endif; ?>
 		</div>
@@ -345,10 +353,11 @@ function slim_snippets_box( $post ) {
 	<?php if ( 'auto-draft' !== $post->post_status ) : ?>
 		<?php
 		// Export downloads the saved snippet, not unsaved edits, so the label says so.
-		// With the download attribute, the browser does not ask about unsaved changes,
-		// as the page stays open. Kept out of the footer, away from Move to Trash.
+		// The download keeps the page open. No download attribute: with it, an error
+		// page (an expired link, say) would be saved as a file instead of shown.
+		// Kept out of the footer, away from Move to Trash.
 		?>
-		<p class="slim-snippets-export"><a href="<?php echo esc_url( slim_snippets_action_url( 'export', $post->ID ) ); ?>" download><?php esc_html_e( 'Export saved version', 'slim-snippets' ); ?></a></p>
+		<p class="slim-snippets-export"><a href="<?php echo esc_url( slim_snippets_action_url( 'export', $post->ID ) ); ?>"><?php esc_html_e( 'Export saved version', 'slim-snippets' ); ?></a></p>
 	<?php endif; ?>
 	<?php // Core's footer IDs: Move to Trash on the left and the buttons on the right, as in the Publish box. ?>
 	<div id="major-publishing-actions">
@@ -457,10 +466,15 @@ add_action(
 		// Core removes the padding of the Publish box (#submitdiv), whose ID the
 		// Snippet box reuses. Give it the side padding the other boxes have. The
 		// footer (#major-publishing-actions, styled by core) runs to the box edges.
+		// It is a flex row here: before WordPress 7.0 core floats its parts and
+		// needs a clearing div. The buttons are a flex row too, so the footer's
+		// baseline is the Save text and Move to Trash lines up with it at any
+		// button height, with Deactivate below. Save sits on white, as core's Save
+		// Draft does: the secondary button text is under 4.5:1 on the grey footer.
 		// On small screens, an invisible ::before makes the toggle and links easier
 		// to tap without moving anything or growing their focus outline.
 		slim_snippets_toggle_style();
-		wp_add_inline_style( 'wp-admin', '#poststuff #submitdiv .inside{margin:6px 0 0;padding:0 12px}#submitdiv .slim-snippets-status{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}#slim-snippets-status-help{flex-basis:100%}#submitdiv #major-publishing-actions{align-items:flex-start;row-gap:8px;margin:20px -12px 0;padding:10px 12px}#submitdiv #delete-action{line-height:40px}#submitdiv #delete-action a{display:inline-block}#submitdiv .slim-snippets-deactivate{margin:6px 0 0}@media screen and (max-width:782px){#submitdiv .slim-toggle,#submitdiv .slim-snippets-export a,#submitdiv .slim-snippets-deactivate .button-link{position:relative}#submitdiv .slim-toggle::before,#submitdiv .slim-snippets-export a::before,#submitdiv .slim-snippets-deactivate .button-link::before{content:"";position:absolute;inset:-12px -4px}#submitdiv .slim-snippets-deactivate{margin-top:12px}}#slim-snippets-editor .slim-snippets-tag{margin:4px 0;font-family:Consolas,Monaco,monospace;color:#646970}' );
+		wp_add_inline_style( 'wp-admin', '#poststuff #submitdiv .inside{margin:6px 0 0;padding:0 12px}#submitdiv .slim-snippets-status{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}#slim-snippets-status-help{flex-basis:100%}#submitdiv #major-publishing-actions{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;row-gap:8px;margin:20px -12px 0;padding:10px 12px}#submitdiv #delete-action{float:none}#submitdiv #delete-action a{display:inline-block}#submitdiv #publishing-action{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;column-gap:4px;float:none;margin-left:auto}#submitdiv #publishing-action .button:not(.button-primary):not(:hover):not(:active){background:#fff}#submitdiv .slim-snippets-deactivate{flex-basis:100%;margin:6px 0 0;text-align:right}@media screen and (max-width:782px){#submitdiv .slim-toggle,#submitdiv .slim-snippets-export a,#submitdiv .slim-snippets-deactivate .button-link{position:relative}#submitdiv .slim-toggle::before,#submitdiv .slim-snippets-export a::before,#submitdiv .slim-snippets-deactivate .button-link::before{content:"";position:absolute;inset:-12px -4px}#submitdiv .slim-snippets-deactivate{margin-top:12px}}#slim-snippets-editor .slim-snippets-tag{margin:4px 0;font-family:Consolas,Monaco,monospace;color:#646970}' );
 
 		$modes = array(
 			'site-css'       => 'css',
@@ -495,6 +509,9 @@ add_action(
 						toggle.attr( { "aria-disabled": once ? "true" : null, "aria-describedby": once ? "slim-snippets-status-help" : null } );
 						$( "#slim-snippets-status-help" ).prop( "hidden", ! once );
 						$( "#submitdiv button[value=activate]" ).text( labels[ "single-use" === scope.val() ? 1 : 0 ] );
+						$( "#slim-snippets-error-next [data-once]" ).each( function () {
+							this.hidden = ( "1" === this.getAttribute( "data-once" ) ) !== ( "single-use" === scope.val() );
+						} );
 						$( "#slim-snippets-tag-open" ).text( tag[0] ).prop( "hidden", ! tag[0] );
 						$( "#slim-snippets-tag-close" ).text( tag[1] ).prop( "hidden", ! tag[1] );
 						$( "#slim-snippets-tag-help" ).text( tag[2] ).prop( "hidden", ! tag[2] );
@@ -511,16 +528,26 @@ add_action(
 					// A submit counts as saved, so leaving the page for the save does not ask.
 					// If another handler stops the submit, nothing was saved. If the user
 					// stops the request instead, later changes still ask.
-					var saved = state();
+					// One submit at a time, as in core\'s Publish box: a double-click on Run Once
+					// would run the code twice. Coming back to the page from the browser history
+					// allows the next one.
+					var saved = state(), sent = false;
 					$( "#post" ).on( "submit", function ( event ) {
+						if ( sent ) {
+							event.preventDefault();
+							return;
+						}
 						var before = saved;
 						saved = state();
+						sent = true;
 						setTimeout( function () {
 							if ( event.isDefaultPrevented() || ( event.originalEvent && event.originalEvent.defaultPrevented ) ) {
 								saved = before;
+								sent = false;
 							}
 						} );
 					} );
+					window.addEventListener( "pageshow", function () { sent = false; } );
 					window.addEventListener( "beforeunload", function ( event ) {
 						if ( state() !== saved ) {
 							event.preventDefault();
@@ -587,8 +614,9 @@ add_action(
 			)
 		);
 		// On small screens a shorter editor keeps the Snippet box, below it, within reach.
-		// The keyboard help is hidden on touch-only devices, where it does not apply.
-		wp_add_inline_style( 'code-editor', '#slim-snippets-editor{margin-top:1em}#slim-snippets-editor .CodeMirror{height:60vh;min-height:300px;border:1px solid #c3c4c7}#slim-snippets-editor .CodeMirror-focused{border-color:#2271b1;box-shadow:0 0 0 1px #2271b1;outline:2px solid transparent}#slim-snippets-editor .slim-snippets-error-line{background:rgba(214,54,56,.2)}@media screen and (max-width:782px){#slim-snippets-editor .CodeMirror{height:40vh;min-height:200px}}@media (hover:none) and (pointer:coarse){#slim-snippets-code-help{display:none}}' );
+		// The keyboard help stays on touch devices: a tablet can have a keyboard.
+		// High Contrast mode drops background colors, so the error line gets an outline there.
+		wp_add_inline_style( 'code-editor', '#slim-snippets-editor{margin-top:1em}#slim-snippets-editor .CodeMirror{height:60vh;min-height:300px;border:1px solid #c3c4c7}#slim-snippets-editor .CodeMirror-focused{border-color:#2271b1;box-shadow:0 0 0 1px #2271b1;outline:2px solid transparent}#slim-snippets-editor .slim-snippets-error-line{background:rgba(214,54,56,.2)}@media (forced-colors:active){#slim-snippets-editor .slim-snippets-error-line{outline:2px solid Highlight;outline-offset:-2px}}@media screen and (max-width:782px){#slim-snippets-editor .CodeMirror{height:40vh;min-height:200px}}' );
 	}
 );
 

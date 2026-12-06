@@ -3,7 +3,7 @@
  * Plugin Name:       Slim Snippets
  * Plugin URI:        https://github.com/chrishajer/slim-snippets
  * Description:       Run PHP, CSS, JavaScript, and HTML snippets without editing functions.php. Migrate from the Code Snippets plugin or import its exports.
- * Version:           1.6.5
+ * Version:           1.6.6
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Chris Hajer
@@ -22,7 +22,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SLIM_SNIPPETS_VERSION', '1.6.5' );
+define( 'SLIM_SNIPPETS_VERSION', '1.6.6' );
 define( 'SLIM_SNIPPETS_FILE', __FILE__ );
 
 /**
@@ -324,7 +324,7 @@ function slim_snippets_run() {
 			// code throw (with ?param[]=x, say) and must not be able to switch a
 			// snippet off. Only the first error is kept until the next save, so
 			// visitors cannot cause a database write on every request.
-			add_post_meta( $id, '_slim_snippets_error', slim_snippets_describe( $error ), true );
+			add_post_meta( $id, '_slim_snippets_error', slim_snippets_describe( $error, $code ), true );
 		}
 	}
 }
@@ -396,15 +396,29 @@ function slim_snippets_eval( $code ) {
 
 /**
  * One-line description of an error, pointing at the snippet line when the
- * error happened in the snippet itself.
+ * error happened in the snippet's code.
  *
- * @param Throwable $e Error.
+ * @param Throwable $e    Error thrown while slim_snippets_eval() ran the snippet.
+ * @param string    $code The snippet's code.
  * @return string
  */
-function slim_snippets_describe( Throwable $e ) {
-	$where = false !== strpos( $e->getFile(), "eval()'d code" )
-		? 'snippet line ' . $e->getLine()
-		: basename( $e->getFile() ) . ':' . $e->getLine();
+function slim_snippets_describe( Throwable $e, $code = '' ) {
+	$where = basename( $e->getFile() ) . ':' . $e->getLine();
+	if ( false !== strpos( $e->getFile(), "eval()'d code" ) ) {
+		// Every snippet's code is "eval()'d code", so the error may be in a function
+		// another snippet declared. Then name the line of this snippet that made the
+		// call: the frame just inside eval, which is just inside slim_snippets_eval().
+		$trace = $e->getTrace();
+		$k     = array_search( 'slim_snippets_eval', array_column( $trace, 'function' ), true );
+		$line  = $e->getLine();
+		if ( $k > 1 && isset( $trace[ $k - 2 ]['line'] ) ) {
+			$key = strtolower( isset( $trace[0]['class'] ) ? 'class:' . $trace[0]['class'] : 'function:' . $trace[0]['function'] );
+			if ( ! isset( slim_snippets_declarations( $code )[ $key ] ) ) {
+				$line = $trace[ $k - 2 ]['line'];
+			}
+		}
+		$where = 'snippet line ' . $line;
+	}
 	return rtrim( $e->getMessage(), '.' ) . ' (' . $where . ')';
 }
 
@@ -601,7 +615,7 @@ function slim_snippets_activate( $id, $was_active = false ) {
 			update_option( 'slim_snippets_testing', $id, false );
 			list( $error, $output ) = slim_snippets_eval( $post->post_content );
 			delete_option( 'slim_snippets_testing' );
-			$message = $error ? slim_snippets_describe( $error ) : '';
+			$message = $error ? slim_snippets_describe( $error, $post->post_content ) : '';
 		}
 	} else {
 		$message = slim_snippets_tag_error( $scope, $post->post_content );

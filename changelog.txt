@@ -2,6 +2,16 @@
 
 Every release, newest first. `readme.txt` lists only the current release.
 
+= 1.6.6 | 2026-12-05 =
+* Updated the keyboard help above the code editor to show on touch devices.
+* Fixed the Snippet box buttons falling below the box before WordPress 7.0.
+* Fixed the code editor highlighting the wrong line for an error from another snippet.
+* Fixed the Save button text contrast on inactive snippets.
+* Fixed the next step under an error not following the Scope menu.
+* Fixed Export saved version saving an error page as a file.
+* Fixed a double-click on Run Once running the code twice.
+* Fixed the error line highlight in High Contrast mode.
+
 = 1.6.5 | 2026-12-05 =
 * Added help text under the Status toggle for run-once snippets.
 * Added the snippet's state and next step to errors.
