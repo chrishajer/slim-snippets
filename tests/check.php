@@ -954,17 +954,19 @@ $check(
 	'Snippet box Status toggle: ' . wp_json_encode( $toggles )
 );
 
-// 41. The Snippet box Export link downloads that snippet with the row action's URL.
+// 41. The Snippet box Export link downloads that snippet with the row action's URL,
+// without the download attribute, so an error page shows instead of being saved.
 ob_start();
 slim_snippets_box( get_post( $box_on ) );
 $box_html = ob_get_clean();
 $check(
-	false !== strpos( $box_html, '<a href="' . esc_url( slim_snippets_action_url( 'export', $box_on ) ) . '" download>Export saved version</a>' ),
+	false !== strpos( $box_html, '<a href="' . esc_url( slim_snippets_action_url( 'export', $box_on ) ) . '">Export saved version</a>' ),
 	'Snippet box Export link'
 );
 
 // 42. The Snippet box error says what state the snippet is in: inactive (Activate or
 // Run Once to test again), still active, or nothing extra for a Code Snippets clash.
+// Both sentences for the state are printed; the one for the saved scope shows.
 $box_error = function ( $id, $error ) {
 	update_post_meta( $id, '_slim_snippets_error', $error );
 	ob_start();
@@ -978,12 +980,36 @@ $states = array(
 	$box_error( $box_on, SLIM_SNIPPETS_CS_ERROR . ': function f() already exists' ),
 );
 delete_post_meta( $box_on, '_slim_snippets_error' );
+$shown = function ( $html ) {
+	preg_match_all( '#<span data-once="\\d">([^<]+)</span>#', $html, $m );
+	return implode( ' | ', $m[1] );
+};
 $check(
-	false !== strpos( $states[0], 'then click Activate to test it again.' )
-	&& false !== strpos( $states[1], 'then click Run Once to test it again.' )
-	&& false !== strpos( $states[2], 'This snippet is still active.' )
-	&& false === strpos( $states[3], 'This snippet is' ),
-	'Snippet box error state line'
+	false !== strpos( $shown( $states[0] ), 'then click Activate to test it again.' )
+	&& false !== strpos( $shown( $states[1] ), 'then click Run Once to test it again.' )
+	&& false !== strpos( $shown( $states[2] ), 'Saving tests the code again' )
+	&& false === strpos( $states[3], 'This snippet is' )
+	&& 3 === count( array_filter( array_slice( $states, 0, 3 ), fn ( $html ) => 1 === preg_match_all( '#<span data-once="\\d">#', $html ) ) ),
+	'Snippet box error state line: ' . wp_json_encode( array_map( $shown, $states ) )
+);
+
+// 43. An error thrown in a function another snippet declared names the line of this
+// snippet that called it. Errors in this snippet's own code keep their own line.
+$other = "function slim_check_other_throws() {\n\n\n\tthrow new Exception( 'other' );\n}";
+slim_snippets_eval( $other );
+$lines = array();
+foreach ( array(
+	"// 1\nslim_check_other_throws();",
+	"function slim_check_own_throws() {\n\tthrow new Exception( 'own' );\n}\nslim_check_own_throws();",
+	"// 1\n// 2\nthrow new Exception( 'top' );",
+	"class Slim_Check_Own_Throws {\n\tstatic function go() {\n\t\tthrow new Exception( 'method' );\n\t}\n}\nSlim_Check_Own_Throws::go();",
+) as $code ) {
+	list( $error ) = slim_snippets_eval( $code );
+	$lines[]       = $error ? slim_snippets_describe( $error, $code ) : 'no error';
+}
+$check(
+	array( 'other (snippet line 2)', 'own (snippet line 2)', 'top (snippet line 3)', 'method (snippet line 3)' ) === $lines,
+	'Error in another snippet names the calling line: ' . wp_json_encode( $lines )
 );
 
 echo $slim_fail ? "\n$slim_fail FAILED\n" : "\nALL PASSED\n";
