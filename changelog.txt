@@ -2,6 +2,18 @@
 
 Every release, newest first. `readme.txt` lists only the current release.
 
+= 1.6.5 | 2026-12-05 =
+* Added help text under the Status toggle for run-once snippets.
+* Added the snippet's state and next step to errors.
+* Added a highlight in the code editor on the line number cited in a snippet's error.
+* Added a maximum value to the Priority field.
+* Updated the Snippet box footer to match the Publish box.
+* Updated the Export link to "Export saved version" and moved it out of the footer.
+* Updated the Scope menu to group scopes by language.
+* Updated the Status toggle to be an on/off switch for screen readers.
+* Updated the code editor height and tap targets on screens 782px wide or narrower.
+* Removed the keyboard shortcuts note above the code editor on touch devices.
+
 = 1.6.4 | 2026-12-04 =
 * Added a Status on/off toggle to the snippet edit screen.
 * Added an Export link to the snippet edit screen.

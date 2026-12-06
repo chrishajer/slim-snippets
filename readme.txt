@@ -4,7 +4,7 @@ Tags: snippets, php, css, javascript, html
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.6.4
+Stable tag: 1.6.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -99,8 +99,16 @@ Thank you to the Code Snippets authors.
 
 == Changelog ==
 
-= 1.6.4 | 2026-12-04 =
-* Added a Status on/off toggle to the snippet edit screen.
-* Added an Export link to the snippet edit screen.
+= 1.6.5 | 2026-12-05 =
+* Added help text under the Status toggle for run-once snippets.
+* Added the snippet's state and next step to errors.
+* Added a highlight in the code editor on the line number cited in a snippet's error.
+* Added a maximum value to the Priority field.
+* Updated the Snippet box footer to match the Publish box.
+* Updated the Export link to "Export saved version" and moved it out of the footer.
+* Updated the Scope menu to group scopes by language.
+* Updated the Status toggle to be an on/off switch for screen readers.
+* Updated the code editor height and tap targets on screens 782px wide or narrower.
+* Removed the keyboard shortcuts note above the code editor on touch devices.
 
 Older versions are listed in `changelog.txt`.

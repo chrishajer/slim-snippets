@@ -939,17 +939,18 @@ $check(
 	'Deactivate with run once says Snippet is inactive: ' . wp_json_encode( $off_notes )
 );
 
-// 40. The Snippet box Status toggle shows the status and tells screen readers
-// what a click does. It is type="button", so Enter in a field still clicks Save.
+// 40. The Snippet box Status toggle shows the status, and is a switch named
+// "Status" whose aria-checked matches. It is type="button", so Enter in a field
+// still clicks Save.
 $box_toggle = function ( $id ) {
 	ob_start();
 	slim_snippets_box( get_post( $id ) );
-	preg_match( '#<button type="button" class="slim-toggle hide-if-no-js([^"]*)">.*?</span>(\w+)<span class="screen-reader-text">: (\w+)</span></button>#', ob_get_clean(), $m );
-	return $m ? trim( $m[1] . " $m[2]: $m[3]" ) : '';
+	preg_match( '#<button type="button" role="switch" aria-checked="(\w+)" aria-labelledby="slim-snippets-status-label" class="slim-toggle hide-if-no-js([^"]*)">.*?</span>(\w+)</button>#', ob_get_clean(), $m );
+	return $m ? trim( $m[2] . " $m[3] checked=$m[1]" ) : '';
 };
 $toggles = array( $box_toggle( $make( '// slim check toggle' ) ), $box_toggle( $box_on ) );
 $check(
-	array( 'Inactive: Activate', 'is-on Active: Deactivate' ) === $toggles,
+	array( 'Inactive checked=false', 'is-on Active checked=true' ) === $toggles,
 	'Snippet box Status toggle: ' . wp_json_encode( $toggles )
 );
 
@@ -958,8 +959,31 @@ ob_start();
 slim_snippets_box( get_post( $box_on ) );
 $box_html = ob_get_clean();
 $check(
-	false !== strpos( $box_html, '<a href="' . esc_url( slim_snippets_action_url( 'export', $box_on ) ) . '" download>Export</a>' ),
+	false !== strpos( $box_html, '<a href="' . esc_url( slim_snippets_action_url( 'export', $box_on ) ) . '" download>Export saved version</a>' ),
 	'Snippet box Export link'
+);
+
+// 42. The Snippet box error says what state the snippet is in: inactive (Activate or
+// Run Once to test again), still active, or nothing extra for a Code Snippets clash.
+$box_error = function ( $id, $error ) {
+	update_post_meta( $id, '_slim_snippets_error', $error );
+	ob_start();
+	slim_snippets_box( get_post( $id ) );
+	return ob_get_clean();
+};
+$states = array(
+	$box_error( $make( '// slim check error' ), 'x (snippet line 1)' ),
+	$box_error( $make( '// slim check error', 'single-use' ), 'x (snippet line 1)' ),
+	$box_error( $box_on, 'x (snippet line 1)' ),
+	$box_error( $box_on, SLIM_SNIPPETS_CS_ERROR . ': function f() already exists' ),
+);
+delete_post_meta( $box_on, '_slim_snippets_error' );
+$check(
+	false !== strpos( $states[0], 'then click Activate to test it again.' )
+	&& false !== strpos( $states[1], 'then click Run Once to test it again.' )
+	&& false !== strpos( $states[2], 'This snippet is still active.' )
+	&& false === strpos( $states[3], 'This snippet is' ),
+	'Snippet box error state line'
 );
 
 echo $slim_fail ? "\n$slim_fail FAILED\n" : "\nALL PASSED\n";
