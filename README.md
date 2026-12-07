@@ -11,9 +11,10 @@ Slim Snippets keeps the parts of a snippets plugin that matter and leaves out th
 - **Errors after activation.** If an active snippet throws an error on a later page load, the error is recorded and shown on the snippet.
 - **Safe mode.** Stop all snippets with `define( 'SLIM_SNIPPETS_SAFE_MODE', true );` in `wp-config.php`, or stop them for your own requests only by adding `?slim-snippets-safe-mode=1` to any URL while logged in as a user who can manage snippets.
 - **Fast.** Active snippets are stored in one autoloaded option, so running them adds no database queries.
-- **Title, code, description, and tags** for each snippet.
-- **Status toggle** on the snippets list: click it to activate or deactivate a snippet. Run-once snippets get a Run Once button instead.
+- **Title, code, description, tags, and priority** for each snippet. Priority sets the order Slim Snippets runs snippets in, lowest first, and snippets with the same priority run oldest first. It does not affect hook priorities in the code.
+- **Status on/off toggle** on the snippets list and on the edit screen: click it to activate or deactivate a snippet. Run-once snippets get a Run Once button instead.
 - **Duplicate** a snippet from the snippets list. The copy is inactive, with "(Copy)" after its name, and opens for editing.
+- **Bulk actions** on the snippets list: Activate, Deactivate, and Export.
 - **List views:** All, Active, Inactive, Recently Active (snippets deactivated in the last 7 days), and Trash.
 - Sorting, search, and revisions, using WordPress functionality.
 - **Import and export as JSON** in the same format as Code Snippets, so you can move PHP, CSS, JavaScript, and HTML snippets between the two plugins in either direction. Import several files at once, and choose whether the snippets arrive inactive (the default), keep the status from the file, or are all activated.
@@ -35,7 +36,7 @@ If `wp-config.php` sets `DISALLOW_UNFILTERED_HTML` to true, nobody can manage sn
 
 ## Updates
 
-Slim Snippets updates from its releases on GitHub, not from WordPress.org. A new release shows on the Plugins and Updates screens like other plugin updates, and you can turn on auto-updates for it. WordPress checks every 12 hours; to check now, click Check again on Dashboard > Updates. Update checks go to api.github.com and raw.githubusercontent.com (for version requirements) and do not include your site's address. The plugin's `Update URI` header stops WordPress.org from offering an unrelated plugin with the same name as an update.
+Slim Snippets updates from its releases on GitHub, not from WordPress.org. A new release shows on the Plugins and Updates screens like other plugin updates, and you can turn on auto-updates for it. WordPress checks every 12 hours; to check now, click Check again on Dashboard > Updates. Update checks go to api.github.com and raw.githubusercontent.com (for version requirements), and the update downloads from github.com. None of these requests include your site's address. The plugin's `Update URI` header stops WordPress.org from offering an unrelated plugin with the same name as an update.
 
 ## Safe mode
 
@@ -54,13 +55,13 @@ The FAQ in [`readme.txt`](readme.txt) covers moving snippets from Code Snippets 
 
 ## Self-check
 
-On a test site with the plugin active:
+From a clone of this repository (the `tests` folder is not in the release zip), on a test site with the plugin active:
 
 ```sh
 wp eval-file tests/check.php --user=<admin>
 ```
 
-It creates temporary snippets and users and checks activation, the run order, the runner's error handling, import and export, the migration from Code Snippets, revisions, tags, the updater, the setting that deletes snippets when the plugin is deleted, and that the Activate, Deactivate, Duplicate, Export, Import, and Migrate actions refuse a bad link and users without permission, then deletes what it created.
+It creates temporary snippets and users and checks activation, the run order, the runner's error handling, import and export, the migration from Code Snippets, revisions, tags, duplicating, the edit and list screens, the updater, the setting that deletes snippets when the plugin is deleted, and that the Activate, Deactivate, Duplicate, Export, Import, and Migrate actions refuse a bad link and users without permission, then deletes what it created.
 
 ## Credits
 
