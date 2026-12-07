@@ -21,13 +21,14 @@ Slim Snippets keeps the parts of a snippets plugin that matter and leaves out th
 * **Errors after activation.** If an active snippet throws an error on a later page load, the error is recorded and shown on the snippet.
 * **Safe mode.** Stop all snippets with `define( 'SLIM_SNIPPETS_SAFE_MODE', true );` in `wp-config.php`, or stop them for your own requests only by adding `?slim-snippets-safe-mode=1` to any URL while logged in as a user who can manage snippets.
 * **Fast.** Active snippets are stored in one autoloaded option, so running them adds no database queries.
-* **Title, code, description, and tags** for each snippet.
-* **Status toggle** on the snippets list: click it to activate or deactivate a snippet. Run-once snippets get a Run Once button instead.
+* **Title, code, description, tags, and priority** for each snippet.
+* **Status on/off toggle** on the snippets list and on the edit screen: click it to activate or deactivate a snippet. Run-once snippets get a Run Once button instead.
 * **Duplicate** a snippet from the snippets list. The copy is inactive, with "(Copy)" after its name, and opens for editing.
+* **Bulk actions** on the snippets list: Activate, Deactivate, and Export.
 * **List views:** All, Active, Inactive, Recently Active (snippets deactivated in the last 7 days), and Trash.
 * Sorting, search, and revisions, using WordPress functionality.
 * **Import and export as JSON** in the same format as Code Snippets, so you can move PHP, CSS, JavaScript, and HTML snippets between the two plugins in either direction. Import several files at once, and choose whether the snippets arrive inactive (the default), keep the status from the file, or are all activated.
-* **Migrate from Code Snippets** on the same site with one click: review what will be copied, then Slim Snippets copies it and deactivates the Code Snippets plugin. The migration page also lists where Code Snippets shortcodes, blocks, widgets, or functions are used, so you can replace them first.
+* **Migrate from Code Snippets** on the same site with one click: review and choose what will be copied, then Slim Snippets copies it, deactivates the Code Snippets plugin, and keeps active snippets active, except those the FAQ lists. The migration page also lists where Code Snippets shortcodes, blocks, widgets, or functions are used, so you can replace them first.
 * **Clean up.** By default, deleting the plugin keeps your snippets. An option on Snippets > Settings deletes all snippets and tags when the plugin is deleted.
 * **Updates from GitHub.** New releases update like any other plugin: from the Plugins or Updates screen, or automatically with auto-updates turned on.
 
@@ -53,7 +54,7 @@ If the Code Snippets plugin is active on the same site, Slim Snippets can migrat
 2. Review the lists of active, inactive, and trashed snippets and what will happen to each. Every snippet that can be migrated is selected; clear the ones you do not want.
 3. Click Migrate Selected Snippets and Deactivate Code Snippets. Slim Snippets copies the selected snippets, deactivates the Code Snippets plugin, and activates the copies of the snippets that were active in Code Snippets, except those listed below.
 
-Trashed snippets and snippets with scopes that Slim Snippets does not support (shortcodes and conditions) are not migrated. A snippet that is already in Slim Snippets (same name and code) is not copied again; if that copy is inactive and the snippet is active in Code Snippets, the copy is activated. HTML snippets for the head, body, and footer are migrated too, and active ones stay active. Run-once snippets are copied inactive, and so are CSS and JavaScript snippets from the free Code Snippets plugin, which does not run them. Snippets that use a Code Snippets condition are copied (and imported) inactive; add that condition to the snippet before activation. The migration page also lists where a Code Snippets shortcode, block, Elementor widget, or function is used, so you can replace it before the Code Snippets plugin is deactivated and it stops working. Theme and plugin files and settings are not searched, so check those too.
+Trashed snippets, shortcode snippets, and Code Snippets conditions are not migrated. A snippet that is already in Slim Snippets (same name and code) is not copied again; if that copy is inactive and the snippet is active in Code Snippets, the copy is activated. HTML snippets for the head, body, and footer are migrated too, and active ones stay active. Run-once snippets are copied inactive, and so are CSS and JavaScript snippets from the free Code Snippets plugin, which does not run them. Snippets that use a condition are copied (and imported) inactive, with a note in their description; add that condition to the snippet before activation. The migration page also lists where a Code Snippets shortcode, block, Elementor widget, or function is used, so you can replace it before the Code Snippets plugin is deactivated and it stops working. Theme and plugin files and settings are not searched, so check those too.
 
 A snippet with a syntax error, or one that declares a function or class that already exists, stays inactive and is named in the notice. The Code Snippets plugin and its snippets are not changed or deleted. To switch back, deactivate Slim Snippets first, then reactivate Code Snippets. If the Code Snippets plugin is network-activated on multisite, it is not deactivated and every snippet is copied inactive.
 
@@ -71,7 +72,7 @@ Add `define( 'SLIM_SNIPPETS_SAFE_MODE', true );` to `wp-config.php`, fix or deac
 
 = How do I get updates? =
 
-Slim Snippets updates from its releases on GitHub, not from WordPress.org, and shows them on the Plugins and Updates screens like other plugin updates. Update checks go to api.github.com and raw.githubusercontent.com and do not include your site's address. The `Update URI` header stops WordPress.org from offering an unrelated plugin with the same name.
+Slim Snippets updates from its releases on GitHub, not from WordPress.org, and shows them on the Plugins and Updates screens like other plugin updates. Update checks go to api.github.com and raw.githubusercontent.com, updates download from github.com, and none of these requests include your site's address. The `Update URI` header stops WordPress.org from offering an unrelated plugin with the same name.
 
 = Can I add snippets with WP-CLI? =
 
