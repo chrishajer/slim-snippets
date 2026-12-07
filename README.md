@@ -60,7 +60,7 @@ On a test site with the plugin active:
 wp eval-file tests/check.php --user=<admin>
 ```
 
-It creates temporary snippets and checks activation, the run order, the runner's error handling, import and export, the migration from Code Snippets, revisions, tags, the updater, and the setting that deletes snippets when the plugin is deleted, then deletes the temporary snippets.
+It creates temporary snippets and users and checks activation, the run order, the runner's error handling, import and export, the migration from Code Snippets, revisions, tags, the updater, the setting that deletes snippets when the plugin is deleted, and that the admin actions refuse users without permission, then deletes what it created.
 
 ## Credits
 
