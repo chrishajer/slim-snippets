@@ -26,7 +26,7 @@ Slim Snippets keeps the parts of a snippets plugin that matter and leaves out th
 * **Duplicate** a snippet from the snippets list. The copy is inactive, with "(Copy)" after its name, and opens for editing.
 * **Bulk actions** on the snippets list: Activate, Deactivate, and Export.
 * **List views:** All, Active, Inactive, Recently Active (snippets deactivated in the last 7 days), and Trash.
-* Sorting, search, and revisions, using WordPress functionality.
+* **Sorting, search, and revisions**, using WordPress functionality.
 * **Import and export as JSON** in the same format as Code Snippets, so you can move PHP, CSS, JavaScript, and HTML snippets between the two plugins in either direction. Import several files at once, and choose whether the snippets arrive inactive (the default), keep the status from the file, or are all activated.
 * **Migrate from Code Snippets** on the same site with one click: review and choose what will be copied, then Slim Snippets copies it, deactivates the Code Snippets plugin, and keeps active snippets active, except those the FAQ lists. The migration page also lists where Code Snippets shortcodes, blocks, widgets, or functions are used, so you can replace them first.
 * **Clean up.** By default, deleting the plugin keeps your snippets. An option on Snippets > Settings deletes all snippets and tags when the plugin is deleted.
