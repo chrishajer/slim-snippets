@@ -681,7 +681,9 @@ add_action( 'slim_snippet_tag_pre_edit_form', 'slim_snippets_hide_tag_descriptio
 add_filter(
 	'term_updated_messages',
 	function ( $messages ) {
-		$messages['slim_snippet_tag'] = $messages['post_tag'];
+		if ( isset( $messages['post_tag'] ) ) {
+			$messages['slim_snippet_tag'] = $messages['post_tag'];
+		}
 		return $messages;
 	}
 );

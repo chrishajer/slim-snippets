@@ -19,11 +19,17 @@ $slim_made    = array();
 $slim_cs_rows = array(); // Rows added to Code Snippets' tables: array( table, id ).
 $slim_users   = array();
 $slim_fail    = 0;
+$slim_admin   = get_current_user_id();
+$slim_done    = false;
 
 // Delete everything this script made, even if a check dies with a fatal error.
 register_shutdown_function(
-	function () use ( &$slim_made, &$slim_cs_rows, &$slim_users ) {
+	function () use ( &$slim_made, &$slim_cs_rows, &$slim_users, $slim_admin, &$slim_done ) {
 		global $wpdb;
+		// A check that exits (Export sends a file) or dies never reaches the end.
+		if ( ! $slim_done ) {
+			echo "\nFAILED: the self-check ended early\n";
+		}
 		// Users are only made after wp-admin/includes/admin.php is loaded.
 		foreach ( $slim_users as $id ) {
 			is_multisite() ? wpmu_delete_user( $id ) : wp_delete_user( $id );
@@ -34,7 +40,7 @@ register_shutdown_function(
 		foreach ( $slim_made as $id ) {
 			wp_delete_post( $id, true );
 		}
-		delete_transient( 'slim_snippets_notices_' . get_current_user_id() );
+		delete_transient( 'slim_snippets_notices_' . $slim_admin );
 		slim_snippets_rebuild();
 		foreach ( array( 'alpha', 'beta', 'One', 'Two', 'slim check count' ) as $name ) {
 			$term = get_term_by( 'name', $name, 'slim_snippet_tag' );
@@ -1085,7 +1091,10 @@ $admin  = get_current_user_id();
 $target = $make( '// permission check' );
 $before = $latest();
 foreach ( array( 'editor', 'subscriber' ) as $role ) {
-	$slim_users[] = wp_insert_user( array( 'user_login' => 'slim_check_' . $role . wp_rand(), 'user_pass' => wp_generate_password(), 'role' => $role ) );
+	$user = wp_insert_user( array( 'user_login' => 'slim_check_' . $role . wp_rand(), 'user_pass' => wp_generate_password(), 'role' => $role ) );
+	if ( is_int( $user ) ) {
+		$slim_users[] = $user;
+	}
 }
 $stop = function ( $message ) {
 	throw new RuntimeException( is_string( $message ) ? $message : 'wp_die' );
@@ -1095,6 +1104,7 @@ add_filter( 'wp_die_handler', $die, PHP_INT_MAX );
 add_filter( 'wp_redirect', $stop );
 $_GET['ids'] = (string) $target;
 $wrong       = array();
+$depth       = count( $GLOBALS['wp_current_filter'] );
 foreach ( array( 'activate' => 'row', 'deactivate' => 'row', 'duplicate' => 'row', 'export' => 'row', 'import' => 'import', 'migrate' => 'migrate' ) as $name => $nonce ) {
 	foreach ( array_merge( array( $admin ), $slim_users ) as $user ) {
 		wp_set_current_user( $user );
@@ -1105,6 +1115,8 @@ foreach ( array( 'activate' => 'row', 'deactivate' => 'row', 'duplicate' => 'row
 		} catch ( RuntimeException $e ) {
 			$got = $e->getMessage();
 		}
+		// A throw skips do_action()'s cleanup, so drop the hooks it left as running.
+		array_splice( $GLOBALS['wp_current_filter'], $depth );
 		if ( false === strpos( $got, $admin === $user ? 'link you followed has expired' : 'not allowed' ) ) {
 			$wrong[] = "$name as user $user: $got";
 		}
@@ -1115,7 +1127,7 @@ remove_filter( 'wp_redirect', $stop );
 unset( $_GET['ids'], $_REQUEST['_wpnonce'] );
 wp_set_current_user( $admin );
 $check(
-	! $wrong && 'draft' === get_post_status( $target ) && $before === $latest(),
+	2 === count( $slim_users ) && ! $wrong && 'draft' === get_post_status( $target ) && $before === $latest(),
 	'Bad nonce, Editor, and Subscriber are refused' . ( $wrong ? ': ' . implode( '; ', $wrong ) : '' )
 );
 
@@ -1131,4 +1143,5 @@ $check(
 	'Tag messages say Tag; Clean up checkbox has a legend'
 );
 
+$slim_done = true;
 echo $slim_fail ? "\n$slim_fail FAILED\n" : "\nALL PASSED\n";
