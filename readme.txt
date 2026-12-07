@@ -88,7 +88,7 @@ By default, they stay in the database, so reinstalling the plugin brings them ba
 
 == Credits ==
 
-Slim Snippets is an independent plugin and copies no code, but it owes these ideas to [Code Snippets](https://github.com/codesnippetspro/code-snippets) by Shea Bunge (GPL-2.0-or-later):
+Slim Snippets is an independent plugin and copies no code, but it owes these ideas to [Code Snippets](https://wordpress.org/plugins/code-snippets/) (GPL-2.0-or-later):
 
 * the JSON export format, used so files work in both plugins;
 * the scope names;
