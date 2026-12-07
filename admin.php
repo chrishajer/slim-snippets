@@ -677,6 +677,17 @@ function slim_snippets_hide_tag_description() {
 add_action( 'slim_snippet_tag_pre_add_form', 'slim_snippets_hide_tag_description' );
 add_action( 'slim_snippet_tag_pre_edit_form', 'slim_snippets_hide_tag_description' );
 
+// Say "Tag added." and "Tag updated." as core does for post tags, not "Item added.".
+add_filter(
+	'term_updated_messages',
+	function ( $messages ) {
+		if ( isset( $messages['post_tag'] ) ) {
+			$messages['slim_snippet_tag'] = $messages['post_tag'];
+		}
+		return $messages;
+	}
+);
+
 /*
  * List screen.
  */
@@ -1500,21 +1511,24 @@ function slim_snippets_settings_page() {
 				<tr>
 					<th scope="row"><?php esc_html_e( 'Clean up', 'slim-snippets' ); ?></th>
 					<td>
-						<label><input type="checkbox" name="slim_snippets_delete_data" value="1"<?php checked( (bool) get_option( 'slim_snippets_delete_data' ) ); ?> aria-describedby="slim-snippets-delete-data-desc<?php echo is_multisite() ? ' slim-snippets-delete-data-site' : ''; ?>"> <?php esc_html_e( 'Delete all snippets and tags when the plugin is deleted', 'slim-snippets' ); ?></label>
-						<p class="description" id="slim-snippets-delete-data-desc">
-							<?php
-							echo wp_kses_post(
-								sprintf(
-									/* translators: %s: link to the Export section of the Import / Export page */
-									__( 'Every snippet, including those in the Trash, is deleted with its revisions and tags. This cannot be undone. To keep a copy, %s first.', 'slim-snippets' ),
-									'<a href="' . esc_url( admin_url( 'edit.php?post_type=slim_snippet&page=slim-snippets-import#export' ) ) . '">' . esc_html__( 'export your snippets', 'slim-snippets' ) . '</a>'
-								)
-							);
-							?>
-						</p>
-						<?php if ( is_multisite() ) : ?>
-							<p class="description" id="slim-snippets-delete-data-site"><?php esc_html_e( 'This applies to this site only.', 'slim-snippets' ); ?></p>
-						<?php endif; ?>
+						<fieldset>
+							<legend class="screen-reader-text"><span><?php esc_html_e( 'Clean up', 'slim-snippets' ); ?></span></legend>
+							<label><input type="checkbox" name="slim_snippets_delete_data" value="1"<?php checked( (bool) get_option( 'slim_snippets_delete_data' ) ); ?> aria-describedby="slim-snippets-delete-data-desc<?php echo is_multisite() ? ' slim-snippets-delete-data-site' : ''; ?>"> <?php esc_html_e( 'Delete all snippets and tags when the plugin is deleted', 'slim-snippets' ); ?></label>
+							<p class="description" id="slim-snippets-delete-data-desc">
+								<?php
+								echo wp_kses_post(
+									sprintf(
+										/* translators: %s: link to the Export section of the Import / Export page */
+										__( 'Every snippet, including those in the Trash, is deleted with its revisions and tags. This cannot be undone. To keep a copy, %s first.', 'slim-snippets' ),
+										'<a href="' . esc_url( admin_url( 'edit.php?post_type=slim_snippet&page=slim-snippets-import#export' ) ) . '">' . esc_html__( 'export your snippets', 'slim-snippets' ) . '</a>'
+									)
+								);
+								?>
+							</p>
+							<?php if ( is_multisite() ) : ?>
+								<p class="description" id="slim-snippets-delete-data-site"><?php esc_html_e( 'This applies to this site only.', 'slim-snippets' ); ?></p>
+							<?php endif; ?>
+						</fieldset>
 					</td>
 				</tr>
 			</table>
