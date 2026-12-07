@@ -2,6 +2,10 @@
 
 Every release, newest first. `readme.txt` lists only the current release.
 
+= 1.7.3 | 2026-12-06 =
+* Updated the Clean up setting so screen readers read its heading.
+* Fixed tag notices saying "Item" instead of "Tag".
+
 = 1.7.2 | 2026-12-06 =
 * Removed the empty Status column from the Trash view.
 
