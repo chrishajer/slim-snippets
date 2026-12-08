@@ -81,18 +81,25 @@ function slim_snippets_is_html( $scope ) {
 }
 
 /**
- * Why CSS or JavaScript cannot run as written: it starts with an HTML tag.
+ * Why CSS, JavaScript, or HTML cannot be added as written.
  *
  * CSS or JavaScript pasted with its own tags (tracking codes come that way,
  * often after an HTML comment) is printed inside the <style> or <script> tag
  * added around it, so it would not run, and nothing would say so.
+ *
+ * PHP in HTML does not run either: it is printed into the page, where anyone
+ * can read it in the page source. An XML declaration (<?xml, as at the start
+ * of inline SVG) is fine.
  *
  * @param string $scope Scope name.
  * @param string $code  Snippet code.
  * @return string Error message, or '' when the code is fine.
  */
 function slim_snippets_tag_error( $scope, $code ) {
-	if ( slim_snippets_is_php( $scope ) || slim_snippets_is_html( $scope ) || ! preg_match( '/^\s*(?:<!--.*?-->\s*)*<[a-z]/is', $code ) ) {
+	if ( slim_snippets_is_html( $scope ) ) {
+		return preg_match( '/<\?(?:php\b|=)/i', $code ) ? __( 'The code contains PHP, which HTML scopes do not run, so visitors could read it in the page source. Move the PHP to a snippet with a PHP scope.', 'slim-snippets' ) : '';
+	}
+	if ( slim_snippets_is_php( $scope ) || ! preg_match( '/^\s*(?:<!--.*?-->\s*)*<[a-z]/is', $code ) ) {
 		return '';
 	}
 	return __( 'The code starts with an HTML tag, such as <script> or <style>. Remove the opening and closing tags, which Slim Snippets adds for CSS and JavaScript, or choose an HTML scope to add the code as it is.', 'slim-snippets' );
@@ -749,6 +756,26 @@ add_action(
 add_filter( 'wp_insert_post_data', 'slim_snippets_insert_data', 10, 3 );
 
 /**
+ * Scope a snippet is being saved with: from meta_input (import, migration,
+ * Duplicate), from the edit screen's Scope field, or else the one it has now.
+ *
+ * @param int   $id          Snippet ID (the snippet's, for a revision); 0 when new.
+ * @param array $unsanitized Post array as passed to wp_insert_post().
+ * @return string
+ */
+function slim_snippets_saving_scope( $id, $unsanitized ) {
+	if ( isset( $unsanitized['meta_input']['_slim_snippets_scope'] ) ) {
+		return (string) $unsanitized['meta_input']['_slim_snippets_scope'];
+	}
+	// phpcs:disable WordPress.Security.NonceVerification.Missing -- WordPress checks the edit screen's nonce before saving; this only decides whether to keep a PHP tag.
+	if ( $id && isset( $_POST['slim_snippets_scope'], $_POST['post_ID'] ) && (int) $_POST['post_ID'] === (int) $id ) {
+		return sanitize_key( wp_unslash( $_POST['slim_snippets_scope'] ) );
+	}
+	// phpcs:enable
+	return slim_snippets_scope( $id );
+}
+
+/**
  * Applies to every write (edit screen, WP-CLI, import, revisions): keep the
  * code and description exactly as written, pin the created date, and never
  * make a snippet active.
@@ -768,10 +795,12 @@ function slim_snippets_insert_data( $data, $postarr, $unsanitized ) {
 		return $data;
 	}
 
-	// Code is not HTML: skip kses and the other content filters.
+	// Code is not HTML: skip kses and the other content filters. PHP runs
+	// without its opening tag, so that is removed. An HTML snippet keeps it, so
+	// the activation check can refuse the PHP instead of printing it as text.
 	if ( isset( $unsanitized['post_content'] ) ) {
 		$code = str_replace( "\r\n", "\n", wp_unslash( $unsanitized['post_content'] ) );
-		if ( preg_match( '/^\s*<\?php\s/i', $code ) ) {
+		if ( slim_snippets_is_php( slim_snippets_saving_scope( $revision ? $data['post_parent'] : ( $postarr['ID'] ?? 0 ), $unsanitized ) ) && preg_match( '/^\s*<\?php\s/i', $code ) ) {
 			$code = preg_replace( array( '/^\s*<\?php\s+/i', '/\?>\s*$/' ), '', $code );
 		}
 		$data['post_content'] = wp_slash( $code );
