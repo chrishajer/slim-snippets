@@ -1143,5 +1143,31 @@ $check(
 	'Tag messages say Tag; Clean up checkbox has a legend'
 );
 
+// 50. PHP in an HTML snippet is refused, not printed: the opening tag is kept
+// (from meta_input and from the edit screen's Scope field), activation,
+// re-saving, and migration report it, and <?xml is still allowed. A PHP
+// snippet still loses its opening tag.
+$php_html   = $make( "<?php echo 'slim check'; ?>\n<p>hi</p>", 'footer-content' );
+$php_plain  = $make( "<?php\necho 'slim check';" );
+$php_edit   = $make( '// slim check edit' );
+$_POST['slim_snippets_scope'] = 'body-content';
+$_POST['post_ID']             = (string) $php_edit;
+wp_update_post( wp_slash( array( 'ID' => $php_edit, 'post_content' => '<?php echo 1; ?>' ) ) );
+unset( $_POST['slim_snippets_scope'], $_POST['post_ID'] );
+update_post_meta( $php_edit, '_slim_snippets_scope', 'body-content' );
+$php_states = array_map(
+	fn( $id ) => slim_snippets_activate( $id )[0],
+	array( $php_html, $php_edit, $make( '<p><?= 1 ?></p>', 'head-content' ), $make( '<?xml version="1.0"?><svg></svg>', 'body-content' ) )
+);
+$php_resave = slim_snippets_activate( $make( '<p><?php echo 1; ?></p>', 'footer-content' ), true );
+$php_cs     = array_values( slim_snippets_cs_check( array( $make( '<p><?php echo 1; ?></p>', 'footer-content' ) ) ) );
+$check(
+	0 === strpos( get_post_field( 'post_content', $php_html ), '<?php' ) && "echo 'slim check';" === get_post_field( 'post_content', $php_plain )
+	&& '<?php echo 1; ?>' === get_post_field( 'post_content', $php_edit )
+	&& array( 'error', 'error', 'error', 'ok' ) === $php_states && false !== strpos( get_post_meta( $php_html, '_slim_snippets_error', true ), 'PHP scope' )
+	&& 'ok' === $php_resave[0] && false !== strpos( $php_resave[1], 'PHP scope' ) && false !== strpos( $php_cs[0], 'PHP scope' ),
+	'PHP in HTML snippets keeps its tag and is refused; <?xml allowed; PHP snippets lose the tag: ' . wp_json_encode( array( $php_states, $php_resave, $php_cs, get_post_field( 'post_content', $php_edit ) ) )
+);
+
 $slim_done = true;
 echo $slim_fail ? "\n$slim_fail FAILED\n" : "\nALL PASSED\n";
