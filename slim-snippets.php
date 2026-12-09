@@ -626,11 +626,13 @@ function slim_snippets_activate( $id, $was_active = false ) {
 		}
 	} else {
 		$message = slim_snippets_tag_error( $scope, $post->post_content );
-		// A snippet that was already active stays active with a warning: CSS
-		// saved with its tags before this check still applies all but its
-		// first rule, and turning it off on a plain save would drop all of it.
-		$warning = $was_active ? $message : '';
-		$message = $was_active ? '' : $message;
+		// A CSS or JavaScript snippet that was already active stays active with
+		// a warning: CSS saved with its tags before this check still applies all
+		// but its first rule, and turning it off on a plain save would drop all
+		// of it. HTML with PHP is turned off, because while it is active,
+		// visitors can read the PHP in the page source.
+		$warning = $was_active && ! slim_snippets_is_html( $scope ) ? $message : '';
+		$message = $warning ? '' : $message;
 	}
 
 	if ( $message ) {
