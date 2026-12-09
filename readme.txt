@@ -66,6 +66,10 @@ To move snippets from Code Snippets on another site, export them there and impor
 
 If the Code Snippets plugin is already active on this site, use the migration above instead. While the Code Snippets plugin is active, imported snippets are left inactive, so no snippet runs twice.
 
+= Why doesn't my PHP snippet's echo show up? =
+
+PHP snippets run before the page starts, so anything they print is not added to the page, where it would come before `<!DOCTYPE html>` and could break AJAX and REST responses. To print on the page, use a hook such as `wp_footer`.
+
 = A snippet broke my site. What now? =
 
 Add `define( 'SLIM_SNIPPETS_SAFE_MODE', true );` to `wp-config.php`, fix or deactivate the snippet, then remove the line. On a single site, WordPress's recovery mode email also lets you log in with Slim Snippets paused.
