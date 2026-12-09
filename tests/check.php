@@ -1187,5 +1187,34 @@ $check(
 	'PHP in HTML snippets keeps its tag and is refused; <?xml allowed; PHP snippets lose the tag: ' . wp_json_encode( array( $php_states, $php_resave, $php_cs, get_post_field( 'post_content', $php_edit ) ) )
 );
 
+// 52. PHP without its opening tag is refused in HTML scopes too: a PHP snippet
+// switched to an HTML scope (saving removed its tag), and a leftover from 1.7.3,
+// which removed the tag from HTML snippets as well. HTML, plain text,
+// JavaScript, and comments are not PHP.
+$switched = $make( "<?php\nadd_action( 'wp_footer', function () {\n\techo '<!-- slim check -->';\n} );" );
+update_post_meta( $switched, '_slim_snippets_scope', 'footer-content' );
+$no_tag_states = array(
+	slim_snippets_activate( $switched )[0],
+	slim_snippets_activate( $make( 'echo 1; ', 'head-content' ), true )[0],
+);
+$not_php = array_filter(
+	array(
+		"<!-- Google tag -->\n<script async src=\"https://www.googletagmanager.com/gtag/js?id=G-X\"></script>\n<script>\n\twindow.dataLayer = window.dataLayer || [];\n</script>",
+		'<meta name="robots" content="noindex" />',
+		'<script type="application/ld+json">{"@type":"Organization"}</script>',
+		'Call us; we answer.',
+		'window.dataLayer = window.dataLayer || [];',
+		'<!-- note -->',
+		'/* note */',
+		"  \n",
+	),
+	fn( $code ) => '' !== slim_snippets_tag_error( 'body-content', $code )
+);
+$check(
+	0 === strpos( get_post_field( 'post_content', $switched ), 'add_action' ) && array( 'error', 'error' ) === $no_tag_states
+	&& 'draft' === get_post_status( $switched ) && array() === $not_php,
+	'PHP without its tag refused in HTML scopes (scope switch, 1.7.3 leftover); HTML, text, JS, comments allowed: ' . wp_json_encode( array( $no_tag_states, array_values( $not_php ) ) )
+);
+
 $slim_done = true;
 echo $slim_fail ? "\n$slim_fail FAILED\n" : "\nALL PASSED\n";

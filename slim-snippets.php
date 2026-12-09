@@ -88,8 +88,10 @@ function slim_snippets_is_html( $scope ) {
  * added around it, so it would not run, and nothing would say so.
  *
  * PHP in HTML does not run either: it is printed into the page, where anyone
- * can read it in the page source. An XML declaration (<?xml, as at the start
- * of inline SVG) is fine.
+ * can read it in the page source. That includes PHP without its opening tag,
+ * which saving removes from PHP snippets, so a PHP snippet switched to an HTML
+ * scope has none. An XML declaration (<?xml, as at the start of inline SVG) is
+ * fine.
  *
  * @param string $scope Scope name.
  * @param string $code  Snippet code.
@@ -97,12 +99,38 @@ function slim_snippets_is_html( $scope ) {
  */
 function slim_snippets_tag_error( $scope, $code ) {
 	if ( slim_snippets_is_html( $scope ) ) {
-		return preg_match( '/<\?(?:php\b|=)/i', $code ) ? __( 'HTML snippets cannot contain PHP. It would not run, and visitors could read it in the page source. Move the PHP to a snippet with a PHP scope.', 'slim-snippets' ) : '';
+		return preg_match( '/<\?(?:php\b|=)/i', $code ) || slim_snippets_is_php_code( $code ) ? __( 'HTML snippets cannot contain PHP. It would not run, and visitors could read it in the page source. Move the PHP to a snippet with a PHP scope.', 'slim-snippets' ) : '';
 	}
 	if ( slim_snippets_is_php( $scope ) || ! preg_match( '/^\s*(?:<!--.*?-->\s*)*<[a-z]/is', $code ) ) {
 		return '';
 	}
 	return __( 'The code starts with an HTML tag, such as <script> or <style>. Remove the opening and closing tags, which Slim Snippets adds for CSS and JavaScript, or choose an HTML scope to add the code as it is.', 'slim-snippets' );
+}
+
+/**
+ * Whether code without an opening tag is PHP: it parses as PHP and is more
+ * than comments. HTML, plain text, and JavaScript do not parse as PHP.
+ *
+ * @param string $code Snippet code.
+ * @return bool
+ */
+function slim_snippets_is_php_code( $code ) {
+	// ponytail: a bare "https://..." line parses as a goto label and a comment,
+	// so it counts as PHP; nobody adds only a URL to a page's head or footer.
+	if ( '' === trim( $code ) || ! function_exists( 'token_get_all' ) ) {
+		return false;
+	}
+	try {
+		$tokens = token_get_all( "<?php\n" . $code, TOKEN_PARSE );
+	} catch ( CompileError $e ) {
+		return false;
+	}
+	foreach ( $tokens as $token ) {
+		if ( ! is_array( $token ) || ! in_array( $token[0], array( T_OPEN_TAG, T_WHITESPACE, T_COMMENT, T_DOC_COMMENT ), true ) ) {
+			return true;
+		}
+	}
+	return false;
 }
 
 /**
