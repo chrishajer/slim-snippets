@@ -1144,8 +1144,9 @@ $check(
 );
 
 // 50. PHP in an HTML snippet is refused, not printed: the opening tag is kept
-// (from meta_input and from the edit screen's Scope field), activation,
-// re-saving, and migration report it, and <?xml is still allowed. A PHP
+// (from meta_input and from the edit screen's Scope field), activation and
+// migration report it, re-saving an active one turns it off (unlike CSS or
+// JavaScript with tags, which stays active), and <?xml is still allowed. A PHP
 // snippet still loses its opening tag.
 $php_html   = $make( "<?php echo 'slim check'; ?>\n<p>hi</p>", 'footer-content' );
 $php_plain  = $make( "<?php\necho 'slim check';" );
@@ -1165,7 +1166,7 @@ $check(
 	0 === strpos( get_post_field( 'post_content', $php_html ), '<?php' ) && "echo 'slim check';" === get_post_field( 'post_content', $php_plain )
 	&& '<?php echo 1; ?>' === get_post_field( 'post_content', $php_edit )
 	&& array( 'error', 'error', 'error', 'ok' ) === $php_states && false !== strpos( get_post_meta( $php_html, '_slim_snippets_error', true ), 'PHP scope' )
-	&& 'ok' === $php_resave[0] && false !== strpos( $php_resave[1], 'PHP scope' ) && false !== strpos( $php_cs[0], 'PHP scope' ),
+	&& 'error' === $php_resave[0] && false !== strpos( $php_resave[1], 'PHP scope' ) && false !== strpos( $php_cs[0], 'PHP scope' ),
 	'PHP in HTML snippets keeps its tag and is refused; <?xml allowed; PHP snippets lose the tag: ' . wp_json_encode( array( $php_states, $php_resave, $php_cs, get_post_field( 'post_content', $php_edit ) ) )
 );
 
