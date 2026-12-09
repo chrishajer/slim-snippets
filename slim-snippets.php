@@ -113,7 +113,7 @@ function slim_snippets_tag_error( $scope, $code ) {
  */
 function slim_snippets_redeclare_error( $label ) {
 	/* translators: %s: for example "function my_helper()" or "class My_Class" */
-	return sprintf( __( 'Cannot redeclare %s: it already exists in another snippet, a plugin, or the theme. Rename it, or wrap it in a function_exists() or class_exists() check.', 'slim-snippets' ), $label );
+	return sprintf( __( 'Cannot redeclare %s. It already exists in another snippet, a plugin, or the theme. Rename it, or wrap it in a function_exists() or class_exists() check.', 'slim-snippets' ), $label );
 }
 
 /**
