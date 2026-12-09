@@ -23,10 +23,11 @@ add_filter( 'plugins_api', 'slim_snippets_update_details', 10, 3 );
 /**
  * The latest release on GitHub. Drafts and pre-releases are never "latest".
  *
- * @return array|null Version, package (zip URL), notes (HTML) and compat
- *                    (tested, requires, requires_php from the release's
- *                    readme.txt), or null when GitHub cannot be reached or
- *                    the release has no zip.
+ * @return array|null Version, package (zip URL), notes (HTML), date
+ *                    (published), readme (the release's readme.txt, or '')
+ *                    and compat (tested, requires, requires_php from that
+ *                    readme), or null when GitHub cannot be reached or the
+ *                    release has no zip.
  */
 function slim_snippets_latest_release() {
 	// GitHub requires a user agent. WordPress's default one includes the site URL.
@@ -80,8 +81,74 @@ function slim_snippets_latest_release() {
 		'version' => ltrim( (string) $data['tag_name'], 'vV' ),
 		'package' => $package,
 		'notes'   => isset( $data['body_html'] ) ? (string) $data['body_html'] : '',
+		'date'    => isset( $data['published_at'] ) ? (string) $data['published_at'] : '',
+		'readme'  => $readme,
 		'compat'  => $compat,
 	);
+}
+
+/**
+ * The readme.txt sections as HTML, keyed for the View details tabs, in readme
+ * order. Changelog is left out: readme.txt has only the latest release, and
+ * the window shows the release notes instead.
+ *
+ * Converts only the markup readme.txt uses, block by block (blocks are
+ * separated by a blank line): "= Heading =", a "* " or "1. " list with one
+ * item per line, or a paragraph; inside them **bold**, `code` and
+ * [text](https://...) links.
+ *
+ * @param string $readme readme.txt from the release.
+ * @return array HTML keyed by section: description, installation, faq, credits.
+ */
+function slim_snippets_readme_sections( $readme ) {
+	$sections = array();
+	$parts    = preg_split( '/^==\s*([^=].*?)\s*==\s*$/m', str_replace( "\r", '', $readme ), -1, PREG_SPLIT_DELIM_CAPTURE );
+	for ( $i = 1; $i + 1 < count( $parts ); $i += 2 ) {
+		// WordPress has titles for its own keys and title-cases other keys.
+		$key = 'Frequently Asked Questions' === $parts[ $i ] ? 'faq' : str_replace( '-', '_', sanitize_title( $parts[ $i ] ) );
+		if ( 'changelog' === $key ) {
+			continue;
+		}
+		$html = '';
+		foreach ( preg_split( '/\n\s*\n/', trim( $parts[ $i + 1 ] ) ) as $block ) {
+			$lines = array_map( 'trim', explode( "\n", $block ) );
+			if ( preg_match( '/^=\s*(.+?)\s*=$/', $block, $match ) ) {
+				$html .= '<h4>' . slim_snippets_readme_inline( $match[1] ) . '</h4>';
+			} elseif ( preg_match( '/^(\*|\d+\.) /', $block, $match ) ) {
+				$tag   = '*' === $match[1] ? 'ul' : 'ol';
+				$html .= "<$tag>";
+				foreach ( $lines as $line ) {
+					$html .= '<li>' . slim_snippets_readme_inline( preg_replace( '/^(\*|\d+\.) /', '', $line ) ) . '</li>';
+				}
+				$html .= "</$tag>";
+			} else {
+				$html .= '<p>' . slim_snippets_readme_inline( implode( ' ', $lines ) ) . '</p>';
+			}
+		}
+		$sections[ $key ] = $html;
+	}
+	return $sections;
+}
+
+/**
+ * Escape a line of readme.txt and convert its **bold**, `code` and links.
+ * Text in backticks is shown as is.
+ *
+ * @param string $text One line or paragraph.
+ * @return string HTML.
+ */
+function slim_snippets_readme_inline( $text ) {
+	$parts = preg_split( '/`([^`]+)`/', $text, -1, PREG_SPLIT_DELIM_CAPTURE );
+	foreach ( $parts as $i => $part ) {
+		$part        = esc_html( $part );
+		$parts[ $i ] = $i % 2 ? "<code>$part</code>" : preg_replace(
+			// A new tab: GitHub and WordPress.org pages cannot load in the window's iframe.
+			array( '/\*\*(.+?)\*\*/', '/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/' ),
+			array( '<strong>$1</strong>', '<a href="$2" target="_blank">$1</a>' ),
+			$part
+		);
+	}
+	return implode( '', $parts );
 }
 
 /**
@@ -154,7 +221,9 @@ function slim_snippets_update_details( $result, $action, $args ) {
 		'author'        => '<a href="https://github.com/chrishajer">Chris Hajer</a>',
 		'homepage'      => 'https://github.com/' . SLIM_SNIPPETS_REPO,
 		'download_link' => $release['package'],
-		// WordPress filters this HTML with wp_kses() before showing it.
-		'sections'      => array( 'changelog' => $release['notes'] ),
+		'last_updated'  => $release['date'],
+		// WordPress filters this HTML with wp_kses() before showing it. It opens
+		// the Description tab from the plugin row and Changelog from an update notice.
+		'sections'      => slim_snippets_readme_sections( $release['readme'] ) + array( 'changelog' => $release['notes'] ),
 	) + $compat );
 }

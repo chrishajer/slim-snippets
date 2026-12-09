@@ -388,7 +388,9 @@ $check(
 // pre-release such as 7.2-RC5, the version is compared without the -RC5 part.
 $slim_wp     = preg_replace( '/-.*$/', '', get_bloginfo( 'version' ) );
 $slim_branch = implode( '.', array_slice( explode( '.', $slim_wp ), 0, 2 ) );
-$slim_readme = "Tested up to: $slim_branch\nRequires at least: 6.0\nRequires PHP: 7.4\n";
+$slim_readme = "=== Slim Snippets ===\nTested up to: $slim_branch\nRequires at least: 6.0\nRequires PHP: 7.4\n\n"
+	. "== Description ==\n\nA **bold** `<b>**x**</b>` [link](https://example.com/?a=1&b=2) [no](javascript:alert(1)).\n\n* one\n* two\n\n"
+	. "== Frequently Asked Questions ==\n\n= Q <i>? =\n\n1. step\n2. next\n\n== Changelog ==\n\n= 9.0.0 =\n\n* old\n\n== Credits ==\n\nThanks.\n";
 $slim_github = null;
 $mock        = function ( $pre, $args, $url ) use ( &$slim_github, $slim_readme ) {
 	if ( 'https://raw.githubusercontent.com/chrishajer/slim-snippets/v9.0.0/readme.txt' === $url ) {
@@ -398,9 +400,10 @@ $mock        = function ( $pre, $args, $url ) use ( &$slim_github, $slim_readme 
 };
 $release     = function ( $zip ) {
 	$body = array(
-		'tag_name'  => 'v9.0.0',
-		'body_html' => '<p>notes</p>',
-		'assets'    => array( array( 'name' => 'slim-snippets.zip', 'browser_download_url' => $zip ) ),
+		'tag_name'     => 'v9.0.0',
+		'body_html'    => '<p>notes</p>',
+		'published_at' => '2026-12-06T18:00:00Z',
+		'assets'       => array( array( 'name' => 'slim-snippets.zip', 'browser_download_url' => $zip ) ),
 	);
 	return array( 'response' => array( 'code' => 200, 'message' => 'OK' ), 'body' => wp_json_encode( $body ), 'headers' => array(), 'cookies' => array() );
 };
@@ -423,6 +426,20 @@ $check(
 	&& '9.0.0' === $info->version && $slim_wp === $info->tested && '<p>notes</p>' === $info->sections['changelog']
 	&& false === $other && false === $foreign && false === $down && is_wp_error( $down_info ),
 	'updater: ' . wp_json_encode( array( $up, $other, $foreign, $down ) )
+);
+
+// 51. View details has a tab for each readme.txt section, in readme order, with
+// the release notes as Changelog, and the release date. The readme is escaped
+// (also inside backticks), and only https links are made.
+$want = array(
+	'description' => '<p>A <strong>bold</strong> <code>&lt;b&gt;**x**&lt;/b&gt;</code> <a href="https://example.com/?a=1&amp;b=2" target="_blank">link</a> [no](javascript:alert(1)).</p><ul><li>one</li><li>two</li></ul>',
+	'faq'         => '<h4>Q &lt;i&gt;?</h4><ol><li>step</li><li>next</li></ol>',
+	'credits'     => '<p>Thanks.</p>',
+	'changelog'   => '<p>notes</p>',
+);
+$check(
+	$want === $info->sections && '2026-12-06T18:00:00Z' === $info->last_updated,
+	'details tabs from readme: ' . wp_json_encode( array( $info->sections, $info->last_updated ) )
 );
 
 // 38. "Tested up to: 7.1" is sent as 7.1.999. Dashboard > Updates compares it
