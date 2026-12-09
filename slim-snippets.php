@@ -97,7 +97,7 @@ function slim_snippets_is_html( $scope ) {
  */
 function slim_snippets_tag_error( $scope, $code ) {
 	if ( slim_snippets_is_html( $scope ) ) {
-		return preg_match( '/<\?(?:php\b|=)/i', $code ) ? __( 'The code contains PHP, which HTML scopes do not run, so visitors could read it in the page source. Move the PHP to a snippet with a PHP scope.', 'slim-snippets' ) : '';
+		return preg_match( '/<\?(?:php\b|=)/i', $code ) ? __( 'HTML snippets cannot contain PHP. It would not run, and visitors could read it in the page source. Move the PHP to a snippet with a PHP scope.', 'slim-snippets' ) : '';
 	}
 	if ( slim_snippets_is_php( $scope ) || ! preg_match( '/^\s*(?:<!--.*?-->\s*)*<[a-z]/is', $code ) ) {
 		return '';
