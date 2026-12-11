@@ -214,6 +214,36 @@ function slim_snippets_print_lists( $lists ) {
  * Edit screen.
  */
 
+/**
+ * Code editor language for each scope that is not PHP.
+ *
+ * @return string[] Scope => CodeMirror mode.
+ */
+function slim_snippets_modes() {
+	return array(
+		'site-css'       => 'css',
+		'admin-css'      => 'css',
+		'site-head-js'   => 'javascript',
+		'site-footer-js' => 'javascript',
+		'head-content'   => 'htmlmixed',
+		'body-content'   => 'htmlmixed',
+		'footer-content' => 'htmlmixed',
+	);
+}
+
+/**
+ * The tags Slim Snippets prints around CSS and JavaScript, shown above and
+ * below the code, and the help sentence for screen readers.
+ *
+ * @return array[] Mode => array( opening tag, closing tag, help sentence ).
+ */
+function slim_snippets_tags() {
+	return array(
+		'css'        => array( '<style>', '</style>', __( 'Slim Snippets adds the <style> and </style> tags around this code.', 'slim-snippets' ) ),
+		'javascript' => array( '<script>', '</script>', __( 'Slim Snippets adds the <script> and </script> tags around this code.', 'slim-snippets' ) ),
+	);
+}
+
 add_action(
 	'add_meta_boxes_slim_snippet',
 	function () {
@@ -236,24 +266,31 @@ add_action(
 		// and the content when the visual editor is off), so take a raw copy and
 		// escape each value once. On post-new.php, $post is raw already and holds
 		// the default content and excerpt, so filter() returns it unchanged.
-		$raw  = $post->filter( 'raw' );
-		$code = $raw->post_content;
-		$desc = $raw->post_excerpt;
+		$raw   = $post->filter( 'raw' );
+		$code  = $raw->post_content;
+		$desc  = $raw->post_excerpt;
+		$modes = slim_snippets_modes();
+		$tags  = slim_snippets_tags();
+		$scope = slim_snippets_scope( $post->ID );
+		$tag   = isset( $modes[ $scope ], $tags[ $modes[ $scope ] ] ) ? $tags[ $modes[ $scope ] ] : array( '', '', '' );
+		// The lines above the code box are printed as they will be once the
+		// scripts run, so the box does not move down when they do.
 		?>
 		<div id="slim-snippets-editor">
 			<p><label for="slim-snippets-code" id="slim-snippets-code-label"><strong><?php esc_html_e( 'Code', 'slim-snippets' ); ?></strong></label></p>
-			<?php // Shown by the code editor script: the plain textarea needs no keyboard help. ?>
-			<p id="slim-snippets-code-help" class="description" hidden><?php esc_html_e( 'In the code editor, the Tab key enters a tab character. To move out of the editor, press the Esc key and then the Tab key. To save, press Ctrl+S (Command+S on a Mac).', 'slim-snippets' ); ?></p>
+			<?php // Only with the code editor: the plain textarea needs no keyboard help. ?>
+			<p id="slim-snippets-code-help" class="description"<?php echo wp_script_is( 'code-editor' ) ? '' : ' hidden'; ?>><?php esc_html_e( 'In the code editor, the Tab key enters a tab character. To move out of the editor, press the Esc key and then the Tab key. To save, press Ctrl+S (Command+S on a Mac).', 'slim-snippets' ); ?></p>
 			<?php
-			// CSS and JavaScript are printed inside a <style> or <script> tag. The scope
-			// script shows that tag above and below the code, so it is not pasted in as
-			// well. Screen readers skip the tag lines and get the help sentence instead.
-			// The code editor goes right after the textarea, so above the closing line.
+			// CSS and JavaScript are printed inside a <style> or <script> tag. The tag
+			// shows above and below the code, so it is not pasted in as well, and the
+			// scope script changes it with the scope. Screen readers skip the tag lines
+			// and get the help sentence instead. The code editor goes right after the
+			// textarea, so above the closing line.
 			?>
-			<p id="slim-snippets-tag-help" class="description" hidden></p>
-			<div id="slim-snippets-tag-open" class="slim-snippets-tag" dir="ltr" aria-hidden="true" hidden></div>
+			<p id="slim-snippets-tag-help" class="description"<?php echo $tag[2] ? '' : ' hidden'; ?>><?php echo esc_html( $tag[2] ); ?></p>
+			<div id="slim-snippets-tag-open" class="slim-snippets-tag" dir="ltr" aria-hidden="true"<?php echo $tag[0] ? '' : ' hidden'; ?>><?php echo esc_html( $tag[0] ); ?></div>
 			<textarea id="slim-snippets-code" name="content" class="widefat code" rows="20" spellcheck="false" aria-describedby="slim-snippets-tag-help"><?php echo esc_textarea( $code ); ?></textarea>
-			<div id="slim-snippets-tag-close" class="slim-snippets-tag" dir="ltr" aria-hidden="true" hidden></div>
+			<div id="slim-snippets-tag-close" class="slim-snippets-tag" dir="ltr" aria-hidden="true"<?php echo $tag[1] ? '' : ' hidden'; ?>><?php echo esc_html( $tag[1] ); ?></div>
 			<p><label for="slim-snippets-desc"><strong><?php esc_html_e( 'Description', 'slim-snippets' ); ?></strong></label></p>
 			<textarea id="slim-snippets-desc" name="excerpt" class="widefat" rows="7"><?php echo esc_textarea( $desc ); ?></textarea>
 		</div>
@@ -476,15 +513,7 @@ add_action(
 		slim_snippets_toggle_style();
 		wp_add_inline_style( 'wp-admin', '#poststuff #submitdiv .inside{margin:6px 0 0;padding:0 12px}#submitdiv .slim-snippets-status{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}#slim-snippets-status-help{flex-basis:100%}#submitdiv #major-publishing-actions{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;row-gap:8px;margin:20px -12px 0;padding:10px 12px}#submitdiv #delete-action{float:none}#submitdiv #delete-action a{display:inline-block}#submitdiv #publishing-action{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;column-gap:4px;float:none;margin-left:auto}#submitdiv #publishing-action .button:not(.button-primary):not(:hover):not(:active){background:#fff}#submitdiv .slim-snippets-deactivate{flex-basis:100%;margin:6px 0 0;text-align:right}@media screen and (max-width:782px){#submitdiv .slim-toggle,#submitdiv .slim-snippets-export a,#submitdiv .slim-snippets-deactivate .button-link{position:relative}#submitdiv .slim-toggle::before,#submitdiv .slim-snippets-export a::before,#submitdiv .slim-snippets-deactivate .button-link::before{content:"";position:absolute;inset:-12px -4px}#submitdiv .slim-snippets-deactivate{margin-top:12px}}#slim-snippets-editor .slim-snippets-tag{margin:4px 0;font-family:Consolas,Monaco,monospace;color:#646970}' );
 
-		$modes = array(
-			'site-css'       => 'css',
-			'admin-css'      => 'css',
-			'site-head-js'   => 'javascript',
-			'site-footer-js' => 'javascript',
-			'head-content'   => 'htmlmixed',
-			'body-content'   => 'htmlmixed',
-			'footer-content' => 'htmlmixed',
-		);
+		$modes = slim_snippets_modes();
 
 		// Follow the scope: name the button, and show the <style> or <script> tag
 		// around CSS and JavaScript. Also ask before leaving with unsaved changes.
@@ -558,12 +587,7 @@ add_action(
 				wp_json_encode( array( __( 'Activate', 'slim-snippets' ), __( 'Run Once', 'slim-snippets' ) ) ),
 				wp_json_encode( $modes ),
 				// wp_json_encode() writes "</" as "<\/", so the tags cannot end this inline script.
-				wp_json_encode(
-					array(
-						'css'        => array( '<style>', '</style>', __( 'Slim Snippets adds the <style> and </style> tags around this code.', 'slim-snippets' ) ),
-						'javascript' => array( '<script>', '</script>', __( 'Slim Snippets adds the <script> and </script> tags around this code.', 'slim-snippets' ) ),
-					)
-				)
+				wp_json_encode( slim_snippets_tags() )
 			)
 		);
 
@@ -583,7 +607,6 @@ add_action(
 					settings.onTabPrevious = function () { $( "#title" ).trigger( "focus" ); };
 					var editor = wp.codeEditor.initialize( "slim-snippets-code", settings ).codemirror;
 					// Name and describe the editor for screen readers, as core\'s file editors do.
-					$( "#slim-snippets-code-help" ).prop( "hidden", false );
 					$( editor.display.lineDiv ).attr( {
 						role: "textbox",
 						"aria-multiline": "true",
@@ -613,10 +636,11 @@ add_action(
 				wp_json_encode( $modes )
 			)
 		);
+		// The textarea gets the editor's height, so the box keeps its size when the editor replaces it.
 		// On small screens a shorter editor keeps the Snippet box, below it, within reach.
 		// The keyboard help stays on touch devices: a tablet can have a keyboard.
 		// High Contrast mode drops background colors, so the error line gets an outline there.
-		wp_add_inline_style( 'code-editor', '#slim-snippets-editor{margin-top:1em}#slim-snippets-editor .CodeMirror{height:60vh;min-height:300px;border:1px solid #c3c4c7}#slim-snippets-editor .CodeMirror-focused{border-color:#2271b1;box-shadow:0 0 0 1px #2271b1;outline:2px solid transparent}#slim-snippets-editor .slim-snippets-error-line{background:rgba(214,54,56,.2)}@media (forced-colors:active){#slim-snippets-editor .slim-snippets-error-line{outline:2px solid Highlight;outline-offset:-2px}}@media screen and (max-width:782px){#slim-snippets-editor .CodeMirror{height:40vh;min-height:200px}}' );
+		wp_add_inline_style( 'code-editor', '#slim-snippets-editor{margin-top:1em}#slim-snippets-code,#slim-snippets-editor .CodeMirror{height:60vh;min-height:300px}#slim-snippets-editor .CodeMirror{border:1px solid #c3c4c7}#slim-snippets-editor .CodeMirror-focused{border-color:#2271b1;box-shadow:0 0 0 1px #2271b1;outline:2px solid transparent}#slim-snippets-editor .slim-snippets-error-line{background:rgba(214,54,56,.2)}@media (forced-colors:active){#slim-snippets-editor .slim-snippets-error-line{outline:2px solid Highlight;outline-offset:-2px}}@media screen and (max-width:782px){#slim-snippets-code,#slim-snippets-editor .CodeMirror{height:40vh;min-height:200px}}' );
 	}
 );
 
