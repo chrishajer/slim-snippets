@@ -2238,7 +2238,7 @@ function slim_snippets_cs_section() {
 		if ( $todo ) {
 			submit_button( $label );
 		} else {
-			echo '<p><strong>' . esc_html__( 'None of these snippets can be migrated. The tables above say why.', 'slim-snippets' ) . '</strong></p>';
+			echo '<p><strong>' . esc_html__( 'None of these snippets can be migrated.', 'slim-snippets' ) . '</strong></p>';
 		}
 		?>
 	</form>
