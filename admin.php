@@ -1600,7 +1600,7 @@ function slim_snippets_import_page() {
 				$cs_active = defined( 'CODE_SNIPPETS_FILE' );
 				if ( $cs_active ) :
 					?>
-					<div class="notice notice-warning inline"><p>
+					<div class="notice notice-warning inline" id="slim-snippets-status-warning"><p>
 						<?php
 						// A network-activated plugin can only be deactivated in the Network
 						// Admin, and migrating does not deactivate it.
@@ -1622,7 +1622,7 @@ function slim_snippets_import_page() {
 						?>
 					</p></div>
 				<?php endif; ?>
-				<p><label><input type="radio" name="slim_snippets_status" value="inactive" checked> <?php esc_html_e( 'Inactive: import every snippet inactive, so nothing runs until you activate it', 'slim-snippets' ); ?></label></p>
+				<p><label><?php // The other choices are disabled and skipped by the arrow keys, so the only one a keyboard user reaches says why. ?><input type="radio" name="slim_snippets_status" value="inactive" checked<?php echo $cs_active ? ' aria-describedby="slim-snippets-status-warning"' : ''; ?>> <?php esc_html_e( 'Inactive: import every snippet inactive, so nothing runs until you activate it', 'slim-snippets' ); ?></label></p>
 				<p><label<?php echo $cs_active ? ' style="color:#8c8f94"' : ''; ?>><input type="radio" name="slim_snippets_status" value="keep"<?php disabled( $cs_active ); ?>> <?php esc_html_e( 'Keep the status from the file: activate the active snippets, keep the inactive ones inactive, and put trashed snippets in the Trash', 'slim-snippets' ); ?></label></p>
 				<p><label<?php echo $cs_active ? ' style="color:#8c8f94"' : ''; ?>><input type="radio" name="slim_snippets_status" value="active"<?php disabled( $cs_active ); ?>> <?php esc_html_e( 'Active: activate every snippet', 'slim-snippets' ); ?></label></p>
 			</fieldset>
@@ -2074,6 +2074,7 @@ function slim_snippets_cs_section() {
 	<h2 id="migrate"><?php esc_html_e( 'Migrate from Code Snippets', 'slim-snippets' ); ?></h2>
 	<ul class="ul-disc">
 		<li><?php esc_html_e( 'The Code Snippets plugin is active on this site. Migrating copies the selected snippets into Slim Snippets and then deactivates Code Snippets, so the same snippets do not run in both plugins.', 'slim-snippets' ); ?></li>
+		<?php if ( $todo ) : ?>
 		<li>
 			<?php
 			esc_html_e( 'Every snippet that can be migrated is selected. A snippet you clear is not copied.', 'slim-snippets' );
@@ -2082,6 +2083,7 @@ function slim_snippets_cs_section() {
 			}
 			?>
 		</li>
+		<?php endif; ?>
 		<li>
 			<?php
 			esc_html_e( 'Snippets that are active in Code Snippets are active in Slim Snippets after migrating, except run-once snippets, which are copied inactive.', 'slim-snippets' );
@@ -2095,7 +2097,7 @@ function slim_snippets_cs_section() {
 		</li>
 		<li><?php esc_html_e( 'The Code Snippets plugin and its snippets are not changed or deleted. To switch back, deactivate Slim Snippets first, then reactivate Code Snippets. With both plugins active, the same snippets run twice, and a snippet that declares a function or class causes a fatal error.', 'slim-snippets' ); ?></li>
 		<?php if ( $review && ! $network ) : ?>
-			<li><?php esc_html_e( 'Snippets with a "view snippet" link below are not migrated. Once the Code Snippets plugin is deactivated, the active ones stop running and none of them can be viewed there. Open each one before you migrate.', 'slim-snippets' ); ?></li>
+			<li><?php esc_html_e( 'Snippets with a "View snippet" link below are not migrated. Once the Code Snippets plugin is deactivated, the active ones stop running and none of them can be viewed there. Open each one before you migrate.', 'slim-snippets' ); ?></li>
 		<?php endif; ?>
 		<?php if ( $network ) : ?>
 			<li><strong><?php esc_html_e( 'The Code Snippets plugin is network-activated, so it is not deactivated here and every snippet is copied inactive.', 'slim-snippets' ); ?></strong></li>
@@ -2196,19 +2198,15 @@ function slim_snippets_cs_section() {
 							<td>
 								<?php
 								if ( 'skip' === $item['result'] ) {
-									if ( 'trash' === $item['status'] ) {
-										esc_html_e( 'Not migrated', 'slim-snippets' ); // The table heading already says Trash.
-									} else {
-										/* translators: %s: reason, for example "already in Slim Snippets" */
-										echo esc_html( sprintf( __( 'Not migrated: %s', 'slim-snippets' ), $item['note'] ) );
-									}
+									/* translators: %s: reason, for example "already in Slim Snippets" */
+									echo esc_html( sprintf( __( 'Not migrated: %s', 'slim-snippets' ), $item['note'] ) );
 									// Its code is out of reach once Code Snippets is deactivated: link to it so the
 									// site owner can see what it does and how to replace it.
 									if ( $item['review'] && $item['id'] ) {
 										printf(
 											'. <a href="%s" target="_blank" rel="noopener noreferrer">%s<span class="screen-reader-text"> %s</span><span aria-hidden="true" class="dashicons dashicons-external" style="font-size:16px;width:16px;height:16px;vertical-align:text-bottom;text-decoration:none"></span></a>',
 											esc_url( slim_snippets_cs_edit_url( $item['id'] ) ),
-											esc_html__( 'view snippet', 'slim-snippets' ),
+											esc_html__( 'View snippet', 'slim-snippets' ),
 											esc_html__( '(opens in a new tab)', 'slim-snippets' )
 										);
 									}
@@ -2218,6 +2216,8 @@ function slim_snippets_cs_section() {
 									esc_html_e( 'Inactive (it used a Code Snippets condition: add that condition to the snippet before activation)', 'slim-snippets' );
 								} elseif ( $item['free_asset'] ) {
 									esc_html_e( 'Inactive (CSS and JavaScript snippets do not run in the free Code Snippets plugin)', 'slim-snippets' );
+								} elseif ( 'active' === $item['status'] && 'single-use' === $item['snippet']['scope'] ) {
+									esc_html_e( 'Inactive (run-once snippets are copied inactive)', 'slim-snippets' );
 								} else {
 									echo esc_html( $labels[ $item['result'] ] );
 								}
@@ -2232,7 +2232,12 @@ function slim_snippets_cs_section() {
 		$label = $network
 			? __( 'Migrate Selected Snippets', 'slim-snippets' )
 			: __( 'Migrate Selected Snippets and Deactivate Code Snippets', 'slim-snippets' );
-		submit_button( $label, 'primary', 'submit', true, $todo ? array() : array( 'disabled' => 'disabled' ) );
+		// Text, not a disabled button: a disabled button is skipped by the Tab key and does not say why.
+		if ( $todo ) {
+			submit_button( $label );
+		} else {
+			echo '<p><strong>' . esc_html__( 'None of these snippets can be migrated.', 'slim-snippets' ) . '</strong></p>';
+		}
 		?>
 	</form>
 	<?php
