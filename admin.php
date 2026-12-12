@@ -2216,6 +2216,8 @@ function slim_snippets_cs_section() {
 									esc_html_e( 'Inactive (it used a Code Snippets condition: add that condition to the snippet before activation)', 'slim-snippets' );
 								} elseif ( $item['free_asset'] ) {
 									esc_html_e( 'Inactive (CSS and JavaScript snippets do not run in the free Code Snippets plugin)', 'slim-snippets' );
+								} elseif ( 'active' === $item['status'] && 'single-use' === $item['snippet']['scope'] ) {
+									esc_html_e( 'Inactive (run-once snippets are copied inactive)', 'slim-snippets' );
 								} else {
 									echo esc_html( $labels[ $item['result'] ] );
 								}
