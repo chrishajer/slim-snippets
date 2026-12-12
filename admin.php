@@ -2097,7 +2097,7 @@ function slim_snippets_cs_section() {
 		</li>
 		<li><?php esc_html_e( 'The Code Snippets plugin and its snippets are not changed or deleted. To switch back, deactivate Slim Snippets first, then reactivate Code Snippets. With both plugins active, the same snippets run twice, and a snippet that declares a function or class causes a fatal error.', 'slim-snippets' ); ?></li>
 		<?php if ( $review && ! $network ) : ?>
-			<li><?php esc_html_e( 'Snippets with a "view snippet" link below are not migrated. Once the Code Snippets plugin is deactivated, the active ones stop running and none of them can be viewed there. Open each one before you migrate.', 'slim-snippets' ); ?></li>
+			<li><?php esc_html_e( 'Snippets with a "View snippet" link below are not migrated. Once the Code Snippets plugin is deactivated, the active ones stop running and none of them can be viewed there. Open each one before you migrate.', 'slim-snippets' ); ?></li>
 		<?php endif; ?>
 		<?php if ( $network ) : ?>
 			<li><strong><?php esc_html_e( 'The Code Snippets plugin is network-activated, so it is not deactivated here and every snippet is copied inactive.', 'slim-snippets' ); ?></strong></li>
@@ -2198,19 +2198,15 @@ function slim_snippets_cs_section() {
 							<td>
 								<?php
 								if ( 'skip' === $item['result'] ) {
-									if ( 'trash' === $item['status'] ) {
-										esc_html_e( 'Not migrated', 'slim-snippets' ); // The table heading already says Trash.
-									} else {
-										/* translators: %s: reason, for example "already in Slim Snippets" */
-										echo esc_html( sprintf( __( 'Not migrated: %s', 'slim-snippets' ), $item['note'] ) );
-									}
+									/* translators: %s: reason, for example "already in Slim Snippets" */
+									echo esc_html( sprintf( __( 'Not migrated: %s', 'slim-snippets' ), $item['note'] ) );
 									// Its code is out of reach once Code Snippets is deactivated: link to it so the
 									// site owner can see what it does and how to replace it.
 									if ( $item['review'] && $item['id'] ) {
 										printf(
 											'. <a href="%s" target="_blank" rel="noopener noreferrer">%s<span class="screen-reader-text"> %s</span><span aria-hidden="true" class="dashicons dashicons-external" style="font-size:16px;width:16px;height:16px;vertical-align:text-bottom;text-decoration:none"></span></a>',
 											esc_url( slim_snippets_cs_edit_url( $item['id'] ) ),
-											esc_html__( 'view snippet', 'slim-snippets' ),
+											esc_html__( 'View snippet', 'slim-snippets' ),
 											esc_html__( '(opens in a new tab)', 'slim-snippets' )
 										);
 									}
