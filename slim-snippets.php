@@ -116,7 +116,8 @@ function slim_snippets_tag_error( $scope, $code ) {
  */
 function slim_snippets_is_php_code( $code ) {
 	// ponytail: a bare "https://..." line parses as a goto label and a comment,
-	// so it counts as PHP; nobody adds only a URL to a page's head or footer.
+	// and plain text such as "Home; About; Contact;" parses as constants, so
+	// both count as PHP; neither is likely in a page's head, body, or footer.
 	if ( '' === trim( $code ) || ! function_exists( 'token_get_all' ) ) {
 		return false;
 	}
