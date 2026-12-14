@@ -442,6 +442,30 @@ $check(
 	'details tabs from readme: ' . wp_json_encode( array( $info->sections, $info->last_updated ) )
 );
 
+// 54. The real readme.txt shows correctly in View details: every "= Heading ="
+// line becomes a heading and every list line one item. The converter needs a
+// blank line after each heading and one line per list item, so this fails a
+// release whose readme the window would show wrong. A readme with a heading
+// followed directly by text, or a wrapped list item, must fail.
+$readme_ok   = function ( $readme ) {
+	$body = strstr( $readme, '== Changelog ==', true );
+	$body = false === $body ? $readme : $body;
+	$html = implode( '', slim_snippets_readme_sections( $body ) );
+	return preg_match_all( '/^=\s*[^=].*=\s*$/m', $body ) === substr_count( $html, '<h4>' )
+		&& preg_match_all( '/^\s*(?:\*|\d+\.) /m', $body ) === substr_count( $html, '<li>' );
+};
+$real_readme = (string) file_get_contents( dirname( SLIM_SNIPPETS_FILE ) . '/readme.txt' );
+$real_keys   = array_keys( slim_snippets_readme_sections( $real_readme ) );
+$bad_readmes = array(
+	"== FAQ ==\n\n= Question? =\nAnswer.\n",
+	"== Description ==\n\n* one item that\n  wraps to a second line\n* two\n",
+);
+$check(
+	$readme_ok( $real_readme ) && array( 'description', 'installation', 'faq', 'credits' ) === $real_keys
+	&& array() === array_filter( $bad_readmes, $readme_ok ),
+	'readme.txt headings and lists show correctly in View details: ' . wp_json_encode( array( $readme_ok( $real_readme ), $real_keys ) )
+);
+
 // 38. "Tested up to: 7.1" is sent as 7.1.999. Dashboard > Updates compares it
 // with the site's version without -RC1 (7.1.6) and with the offered core update:
 // 7.1.7 is tested, 7.2-RC1 is not. View details shows 7.1.6, which the window
