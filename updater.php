@@ -141,11 +141,13 @@ function slim_snippets_readme_inline( $text ) {
 	$parts = preg_split( '/`([^`]+)`/', $text, -1, PREG_SPLIT_DELIM_CAPTURE );
 	foreach ( $parts as $i => $part ) {
 		$part        = esc_html( $part );
-		$parts[ $i ] = $i % 2 ? "<code>$part</code>" : preg_replace(
+		$parts[ $i ] = $i % 2 ? "<code>$part</code>" : preg_replace_callback(
 			// A new tab: GitHub and WordPress.org pages cannot load in the window's iframe.
-			array( '/\*\*(.+?)\*\*/', '/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/' ),
-			array( '<strong>$1</strong>', '<a href="$2" target="_blank">$1</a>' ),
-			$part
+			'/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/',
+			function ( $link ) {
+				return '<a href="' . $link[2] . '" target="_blank">' . $link[1] . '<span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'slim-snippets' ) . '</span></a>';
+			},
+			preg_replace( '/\*\*(.+?)\*\*/', '<strong>$1</strong>', $part )
 		);
 	}
 	return implode( '', $parts );

@@ -430,9 +430,10 @@ $check(
 
 // 51. View details has a tab for each readme.txt section, in readme order, with
 // the release notes as Changelog, and the release date. The readme is escaped
-// (also inside backticks), and only https links are made.
+// (also inside backticks), and only https links are made, which say they
+// open in a new tab.
 $want = array(
-	'description' => '<p>A <strong>bold</strong> <code>&lt;b&gt;**x**&lt;/b&gt;</code> <a href="https://example.com/?a=1&amp;b=2" target="_blank">link</a> [no](javascript:alert(1)).</p><ul><li>one</li><li>two</li></ul>',
+	'description' => '<p>A <strong>bold</strong> <code>&lt;b&gt;**x**&lt;/b&gt;</code> <a href="https://example.com/?a=1&amp;b=2" target="_blank">link<span class="screen-reader-text"> (opens in a new tab)</span></a> [no](javascript:alert(1)).</p><ul><li>one</li><li>two</li></ul>',
 	'faq'         => '<h4>Q &lt;i&gt;?</h4><ol><li>step</li><li>next</li></ol>',
 	'credits'     => '<p>Thanks.</p>',
 	'changelog'   => '<p>notes</p>',
