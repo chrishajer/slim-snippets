@@ -4,7 +4,7 @@ Tags: snippets, php, css, javascript, html
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.7.3
+Stable tag: 1.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -110,8 +110,12 @@ Thank you to the Code Snippets authors.
 
 == Changelog ==
 
-= 1.7.3 | 2026-12-06 =
-* Updated the Clean up setting so screen readers read its heading.
-* Fixed tag notices saying "Item" instead of "Tag".
+= 1.8.0 | 2026-12-13 =
+* Added Description, Installation, FAQ, and Credits tabs to the View details window.
+* Added accessibility improvements.
+* Updated the migration tables to say why each snippet is skipped or copied inactive.
+* Fixed HTML, CSS, and JavaScript snippets with PHP being activated and shown in the page.
+* Fixed a double colon in the error for a function or class that already exists.
+* Fixed the code box moving when the code editor loads.
 
 Older versions are listed in `changelog.txt`.
