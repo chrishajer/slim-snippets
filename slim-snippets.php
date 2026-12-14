@@ -88,12 +88,13 @@ function slim_snippets_is_html( $scope ) {
  * added around it, so it would not run, and nothing would say so.
  *
  * PHP in HTML, CSS, or JavaScript does not run either: it is printed into the
- * page, where anyone can read it in the page source. Any opening tag counts,
- * including the short <? form; an XML declaration (<?xml, as at the start of
- * inline SVG) is fine. HTML is also checked for PHP without its opening tag,
- * which saving removes from PHP snippets, so a PHP snippet switched to an HTML
- * scope has none. CSS and JavaScript are not, because most JavaScript parses
- * as PHP.
+ * page, where anyone can read it in the page source. In HTML any opening tag
+ * counts, including the short <? form; an XML declaration (<?xml, as at the
+ * start of inline SVG) is fine. CSS and JavaScript are checked only for the
+ * tags slim_snippets_has_php_tag() finds. HTML is also checked for PHP without
+ * its opening tag, which saving removes from PHP snippets, so a PHP snippet
+ * switched to an HTML scope has none. CSS and JavaScript are not, because most
+ * JavaScript parses as PHP.
  *
  * @param string $scope Scope name.
  * @param string $code  Snippet code.
@@ -103,7 +104,7 @@ function slim_snippets_tag_error( $scope, $code ) {
 	if ( slim_snippets_is_php( $scope ) ) {
 		return '';
 	}
-	if ( slim_snippets_has_php_tag( $code ) || ( slim_snippets_is_html( $scope ) && slim_snippets_is_php_code( $code ) ) ) {
+	if ( slim_snippets_has_php_tag( $code ) || ( slim_snippets_is_html( $scope ) && ( preg_match( '/<\?(?!xml\b)/i', $code ) || slim_snippets_is_php_code( $code ) ) ) ) {
 		return __( 'HTML, CSS, and JavaScript snippets cannot contain PHP. It would not run, and visitors could read it in the page source. Move the PHP to a snippet with a PHP scope.', 'slim-snippets' );
 	}
 	if ( slim_snippets_is_html( $scope ) || ! preg_match( '/^\s*(?:<!--.*?-->\s*)*<[a-z]/is', $code ) ) {
@@ -113,14 +114,15 @@ function slim_snippets_tag_error( $scope, $code ) {
 }
 
 /**
- * Whether code has a PHP opening tag: <?php, <?=, or the short <?, but not an
- * XML declaration.
+ * Whether code has a <?php or <?= tag, the realistic mistake of pasting PHP
+ * into a CSS or JavaScript snippet. A bare <? does not count: it is common in
+ * JavaScript regular expressions, such as /^<?([^>]*)>?$/.
  *
  * @param string $code Snippet code.
  * @return bool
  */
 function slim_snippets_has_php_tag( $code ) {
-	return (bool) preg_match( '/<\?(?!xml\b)/i', $code );
+	return (bool) preg_match( '/<\?(?:php\b|=)/i', $code );
 }
 
 /**

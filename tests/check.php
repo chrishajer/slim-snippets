@@ -1241,22 +1241,37 @@ $check(
 	'PHP without its tag refused in HTML scopes (scope switch, 1.7.3 leftover); HTML, text, JS, comments allowed: ' . wp_json_encode( array( $no_tag_states, array_values( $not_php ) ) )
 );
 
-// 53. Any PHP opening tag, including the short <?, is refused in HTML, CSS,
-// and JavaScript snippets, and an active CSS or JavaScript snippet with PHP
-// turns off when it is saved again (CSS with its own <style> tag stays active
-// with a warning). <?xml and PHP snippets are fine.
+// 53. PHP in CSS and JavaScript: <?php and <?= are refused, also in an active
+// snippet saved again, which turns off with a notice saying so (CSS with its own
+// <style> tag stays active with a warning). A bare <?, as in JavaScript regular
+// expressions, is fine there. In HTML any <? but <?xml is refused.
 $tag_states = array(
 	slim_snippets_activate( $make( "<? echo 'slim check'; ?>", 'footer-content' ) )[0],
+	slim_snippets_activate( $make( '<p><?echo 1?></p>', 'footer-content' ) )[0],
 	slim_snippets_activate( $make( "<?php echo 'red'; ?>\nbody { color: red; }", 'site-css' ) )[0],
 	slim_snippets_activate( $make( 'var x = "<?= 1 ?>";', 'site-footer-js' ) )[0],
 	slim_snippets_activate( $make( "<?php echo 'red'; ?>\nbody { color: red; }", 'site-css' ), true )[0],
 	slim_snippets_activate( $make( '<style>body { color: red; }</style>', 'site-css' ), true )[0],
 	slim_snippets_activate( $make( '<?xml version="1.0"?><svg></svg>', 'footer-content' ) )[0],
 	slim_snippets_activate( $make( "<?php\n\$slim_check = 1;" ) )[0],
+	slim_snippets_activate( $make( "var slim_a = /^<?([^>]*)>?$/;\nvar slim_b = s.split( '<? ' );", 'site-footer-js' ) )[0],
 );
+$to_off = $make( 'var slim_check = "<?= 1 ?>";', 'site-footer-js' );
+slim_snippets_set_status( $to_off, 'publish' );
+delete_transient( 'slim_snippets_notices_' . get_current_user_id() );
+$_POST = array(
+	'slim_snippets_nonce'  => wp_create_nonce( 'slim_snippets_save' ),
+	'post_ID'              => $to_off,
+	'slim_snippets_action' => 'save',
+	'slim_snippets_scope'  => 'site-footer-js',
+);
+wp_update_post( array( 'ID' => $to_off ) );
+$_POST     = array();
+$off_notes = wp_list_pluck( (array) get_transient( 'slim_snippets_notices_' . get_current_user_id() ), 1 );
 $check(
-	array( 'error', 'error', 'error', 'error', 'ok', 'ok', 'ok' ) === $tag_states,
-	'Short <? tag refused in HTML; PHP refused in CSS and JavaScript, also when already active: ' . wp_json_encode( $tag_states )
+	array( 'error', 'error', 'error', 'error', 'error', 'ok', 'ok', 'ok', 'ok' ) === $tag_states
+	&& 'draft' === get_post_status( $to_off ) && 1 === count( $off_notes ) && 0 === strpos( (string) reset( $off_notes ), '"slim check" was turned off: ' ),
+	'PHP tags: HTML any <?, CSS and JS <?php and <?= (regex <? allowed); saving an active one turns it off and says so: ' . wp_json_encode( array( $tag_states, get_post_status( $to_off ), $off_notes ) )
 );
 
 $slim_done = true;

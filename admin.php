@@ -90,15 +90,19 @@ function slim_snippets_name( $id ) {
 /**
  * Turn an activation result into notices.
  *
- * @param int   $id     Snippet ID.
- * @param array $result Result of slim_snippets_activate().
+ * @param int   $id         Snippet ID.
+ * @param array $result     Result of slim_snippets_activate().
+ * @param bool  $was_active Whether the snippet was active before this save.
  * @return bool Whether the snippet is now active.
  */
-function slim_snippets_report( $id, $result ) {
+function slim_snippets_report( $id, $result, $was_active = false ) {
 	list( $state, $text ) = $result;
 	$name                 = slim_snippets_name( $id );
 
-	if ( 'error' === $state ) {
+	if ( 'error' === $state && $was_active ) {
+		/* translators: 1: snippet name, 2: error message */
+		slim_snippets_notice( 'error', sprintf( __( '"%1$s" was turned off: %2$s', 'slim-snippets' ), $name, $text ) );
+	} elseif ( 'error' === $state ) {
 		/* translators: 1: snippet name, 2: error message */
 		slim_snippets_notice( 'error', sprintf( __( '"%1$s" was not activated: %2$s', 'slim-snippets' ), $name, $text ) );
 	} elseif ( 'ran' === $state ) {
@@ -479,7 +483,7 @@ add_action(
 		}
 		// Only say so when the status changed; re-saving an active snippet just says "Snippet saved".
 		if ( $pending['activate'] ) {
-			if ( slim_snippets_report( $id, slim_snippets_activate( $id, $pending['was_active'] ) ) && ! $pending['was_active'] ) {
+			if ( slim_snippets_report( $id, slim_snippets_activate( $id, $pending['was_active'] ), $pending['was_active'] ) && ! $pending['was_active'] ) {
 				slim_snippets_notice( 'success', __( 'Snippet is active.', 'slim-snippets' ) );
 			}
 		} elseif ( $pending['was_active'] ) {
@@ -609,6 +613,7 @@ add_action(
 					try {
 						editor = wp.codeEditor.initialize( "slim-snippets-code", settings ).codemirror;
 					} catch ( e ) {
+						window.console && console.error( e );
 						// Plain textarea: its Tab key and Ctrl+S work as usual, so the help would be wrong.
 						$( "#slim-snippets-code-help" ).prop( "hidden", true );
 						return;
