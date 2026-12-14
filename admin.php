@@ -278,8 +278,8 @@ add_action(
 		?>
 		<div id="slim-snippets-editor">
 			<p><label for="slim-snippets-code" id="slim-snippets-code-label"><strong><?php esc_html_e( 'Code', 'slim-snippets' ); ?></strong></label></p>
-			<?php // Only with the code editor: the plain textarea needs no keyboard help. ?>
-			<p id="slim-snippets-code-help" class="description"<?php echo wp_script_is( 'code-editor' ) ? '' : ' hidden'; ?>><?php esc_html_e( 'In the code editor, the Tab key enters a tab character. To move out of the editor, press the Esc key and then the Tab key. To save, press Ctrl+S (Command+S on a Mac).', 'slim-snippets' ); ?></p>
+			<?php // Only with the code editor: the plain textarea needs no keyboard help. Without JavaScript, core's hide-if-no-js hides it; the script hides it if the editor fails. ?>
+			<p id="slim-snippets-code-help" class="description hide-if-no-js"<?php echo wp_script_is( 'code-editor' ) ? '' : ' hidden'; ?>><?php esc_html_e( 'In the code editor, the Tab key enters a tab character. To move out of the editor, press the Esc key and then the Tab key. To save, press Ctrl+S (Command+S on a Mac).', 'slim-snippets' ); ?></p>
 			<?php
 			// CSS and JavaScript are printed inside a <style> or <script> tag. The tag
 			// shows above and below the code, so it is not pasted in as well, and the
@@ -605,7 +605,14 @@ add_action(
 					// which would trap keyboard users inside it.
 					settings.onTabNext = function () { $( "#slim-snippets-desc" ).trigger( "focus" ); };
 					settings.onTabPrevious = function () { $( "#title" ).trigger( "focus" ); };
-					var editor = wp.codeEditor.initialize( "slim-snippets-code", settings ).codemirror;
+					var editor;
+					try {
+						editor = wp.codeEditor.initialize( "slim-snippets-code", settings ).codemirror;
+					} catch ( e ) {
+						// Plain textarea: its Tab key and Ctrl+S work as usual, so the help would be wrong.
+						$( "#slim-snippets-code-help" ).prop( "hidden", true );
+						return;
+					}
 					// Name and describe the editor for screen readers, as core\'s file editors do.
 					$( editor.display.lineDiv ).attr( {
 						role: "textbox",
