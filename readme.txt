@@ -15,7 +15,7 @@ Run PHP, CSS, JavaScript, and HTML snippets without editing functions.php. Light
 * **PHP snippets** that run everywhere, only in the admin, only on the front end, or once.
 * **CSS, JavaScript, and HTML snippets.** CSS goes in the front-end or admin head, JavaScript in the front-end head or footer, and HTML (such as a tracking code with its tags) is added as is to the front-end head, the start of the body (if the theme supports it), or the footer.
 * **Syntax-highlighting editor** (the CodeMirror editor built into WordPress). The mode follows the snippet's scope, and Ctrl+S (Command+S on a Mac) saves.
-* **Activation checks.** PHP is syntax-checked and test-run before activation. A snippet stays inactive, with the error shown, if its PHP throws an error, dies with a fatal error, or declares a function or class that already exists; if its CSS or JavaScript starts with an HTML tag such as `<script>`; or if its HTML, CSS, or JavaScript contains PHP, which does not run there.
+* **Activation checks.** PHP is syntax-checked and test-run before activation. A snippet stays inactive, with the error shown, if its PHP throws an error, dies with a fatal error, or declares a function or class that already exists; if its CSS or JavaScript starts with an HTML tag such as `<script>`; or if its HTML contains PHP, or its CSS or JavaScript contains a PHP tag such as `<?php`, since PHP does not run there.
 * **Errors after activation.** An error on a later page load is recorded and shown on the snippet.
 * **Safe mode.** Stop all snippets with `define( 'SLIM_SNIPPETS_SAFE_MODE', true );` in `wp-config.php`, or stop them for your own requests only by adding `?slim-snippets-safe-mode=1` to any URL while logged in as a user who can manage snippets.
 * **Fast.** Active snippets are stored in one autoloaded option, so running them adds no database queries.
@@ -56,7 +56,7 @@ If the Code Snippets plugin is active on the same site, Slim Snippets can migrat
 * **Copied inactive:** run-once snippets; CSS and JavaScript snippets from the free Code Snippets plugin, which does not run them; and snippets that use a condition (also on import), with a note in the description. Add the condition before activating.
 * **Already in Slim Snippets** (same name and code): not copied again, but the copy is activated if it is inactive and the original is active.
 * **HTML** head, body, and footer snippets migrate, and active ones stay active.
-* **Fails a check:** a snippet with a syntax error, one that declares a function or class that already exists, CSS or JavaScript that starts with an HTML tag, or an HTML, CSS, or JavaScript snippet that contains PHP stays inactive and is named in the notice.
+* **Fails a check:** a snippet with a syntax error, one that declares a function or class that already exists, CSS or JavaScript that starts with an HTML tag or contains a PHP tag, or HTML that contains PHP stays inactive and is named in the notice.
 * **Network-activated Code Snippets (multisite):** the plugin is not deactivated, and every snippet is copied inactive.
 
 The migration page lists where a Code Snippets shortcode, block, Elementor widget, or function is used, so you can replace it before Code Snippets is deactivated. Theme and plugin files and settings are not searched, so check those too.
