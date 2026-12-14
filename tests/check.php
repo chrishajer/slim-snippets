@@ -1255,6 +1255,10 @@ $tag_states = array(
 	slim_snippets_activate( $make( '<?xml version="1.0"?><svg></svg>', 'footer-content' ) )[0],
 	slim_snippets_activate( $make( "<?php\n\$slim_check = 1;" ) )[0],
 	slim_snippets_activate( $make( "var slim_a = /^<?([^>]*)>?$/;\nvar slim_b = s.split( '<? ' );", 'site-footer-js' ) )[0],
+	slim_snippets_activate( $make( 'body { color: <?= 1 ?>; }', 'site-css' ) )[0],
+	slim_snippets_activate( $make( '<p><?php echo 1; ?></p>', 'footer-content' ) )[0],
+	slim_snippets_activate( $make( "var slim_x = '<?xml version=\"1.0\"?>';", 'site-footer-js' ) )[0],
+	slim_snippets_activate( $make( '<style><?php echo 1; ?></style>', 'site-css' ), true )[0],
 );
 $to_off = $make( 'var slim_check = "<?= 1 ?>";', 'site-footer-js' );
 slim_snippets_set_status( $to_off, 'publish' );
@@ -1269,8 +1273,10 @@ wp_update_post( array( 'ID' => $to_off ) );
 $_POST     = array();
 $off_notes = wp_list_pluck( (array) get_transient( 'slim_snippets_notices_' . get_current_user_id() ), 1 );
 $check(
-	array( 'error', 'error', 'error', 'error', 'error', 'ok', 'ok', 'ok', 'ok' ) === $tag_states
-	&& 'draft' === get_post_status( $to_off ) && 1 === count( $off_notes ) && 0 === strpos( (string) reset( $off_notes ), '"slim check" was turned off: ' ),
+	array( 'error', 'error', 'error', 'error', 'error', 'ok', 'ok', 'ok', 'ok', 'error', 'error', 'ok', 'error' ) === $tag_states
+	&& 'draft' === get_post_status( $to_off )
+	&& array( '"slim check" was turned off: ' . slim_snippets_tag_error( 'site-footer-js', '<?= 1 ?>' ) ) === $off_notes
+	&& slim_snippets_tag_error( 'site-footer-js', '<?= 1 ?>' ) === get_post_meta( $to_off, '_slim_snippets_error', true ),
 	'PHP tags: HTML any <?, CSS and JS <?php and <?= (regex <? allowed); saving an active one turns it off and says so: ' . wp_json_encode( array( $tag_states, get_post_status( $to_off ), $off_notes ) )
 );
 
