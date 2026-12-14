@@ -87,24 +87,40 @@ function slim_snippets_is_html( $scope ) {
  * often after an HTML comment) is printed inside the <style> or <script> tag
  * added around it, so it would not run, and nothing would say so.
  *
- * PHP in HTML does not run either: it is printed into the page, where anyone
- * can read it in the page source. That includes PHP without its opening tag,
+ * PHP in HTML, CSS, or JavaScript does not run either: it is printed into the
+ * page, where anyone can read it in the page source. Any opening tag counts,
+ * including the short <? form; an XML declaration (<?xml, as at the start of
+ * inline SVG) is fine. HTML is also checked for PHP without its opening tag,
  * which saving removes from PHP snippets, so a PHP snippet switched to an HTML
- * scope has none. An XML declaration (<?xml, as at the start of inline SVG) is
- * fine.
+ * scope has none. CSS and JavaScript are not, because most JavaScript parses
+ * as PHP.
  *
  * @param string $scope Scope name.
  * @param string $code  Snippet code.
  * @return string Error message, or '' when the code is fine.
  */
 function slim_snippets_tag_error( $scope, $code ) {
-	if ( slim_snippets_is_html( $scope ) ) {
-		return preg_match( '/<\?(?:php\b|=)/i', $code ) || slim_snippets_is_php_code( $code ) ? __( 'HTML snippets cannot contain PHP. It would not run, and visitors could read it in the page source. Move the PHP to a snippet with a PHP scope.', 'slim-snippets' ) : '';
+	if ( slim_snippets_is_php( $scope ) ) {
+		return '';
 	}
-	if ( slim_snippets_is_php( $scope ) || ! preg_match( '/^\s*(?:<!--.*?-->\s*)*<[a-z]/is', $code ) ) {
+	if ( slim_snippets_has_php_tag( $code ) || ( slim_snippets_is_html( $scope ) && slim_snippets_is_php_code( $code ) ) ) {
+		return __( 'HTML, CSS, and JavaScript snippets cannot contain PHP. It would not run, and visitors could read it in the page source. Move the PHP to a snippet with a PHP scope.', 'slim-snippets' );
+	}
+	if ( slim_snippets_is_html( $scope ) || ! preg_match( '/^\s*(?:<!--.*?-->\s*)*<[a-z]/is', $code ) ) {
 		return '';
 	}
 	return __( 'The code starts with an HTML tag, such as <script> or <style>. Remove the opening and closing tags, which Slim Snippets adds for CSS and JavaScript, or choose an HTML scope to add the code as it is.', 'slim-snippets' );
+}
+
+/**
+ * Whether code has a PHP opening tag: <?php, <?=, or the short <?, but not an
+ * XML declaration.
+ *
+ * @param string $code Snippet code.
+ * @return bool
+ */
+function slim_snippets_has_php_tag( $code ) {
+	return (bool) preg_match( '/<\?(?!xml\b)/i', $code );
 }
 
 /**
@@ -658,9 +674,9 @@ function slim_snippets_activate( $id, $was_active = false ) {
 		// A CSS or JavaScript snippet that was already active stays active with
 		// a warning: CSS saved with its tags before this check still applies all
 		// but its first rule, and turning it off on a plain save would drop all
-		// of it. HTML with PHP is turned off, because while it is active,
+		// of it. A snippet with PHP is turned off, because while it is active,
 		// visitors can read the PHP in the page source.
-		$warning = $was_active && ! slim_snippets_is_html( $scope ) ? $message : '';
+		$warning = $was_active && ! slim_snippets_is_html( $scope ) && ! slim_snippets_has_php_tag( $post->post_content ) ? $message : '';
 		$message = $warning ? '' : $message;
 	}
 

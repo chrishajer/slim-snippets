@@ -1216,5 +1216,23 @@ $check(
 	'PHP without its tag refused in HTML scopes (scope switch, 1.7.3 leftover); HTML, text, JS, comments allowed: ' . wp_json_encode( array( $no_tag_states, array_values( $not_php ) ) )
 );
 
+// 53. Any PHP opening tag, including the short <?, is refused in HTML, CSS,
+// and JavaScript snippets, and an active CSS or JavaScript snippet with PHP
+// turns off when it is saved again (CSS with its own <style> tag stays active
+// with a warning). <?xml and PHP snippets are fine.
+$tag_states = array(
+	slim_snippets_activate( $make( "<? echo 'slim check'; ?>", 'footer-content' ) )[0],
+	slim_snippets_activate( $make( "<?php echo 'red'; ?>\nbody { color: red; }", 'site-css' ) )[0],
+	slim_snippets_activate( $make( 'var x = "<?= 1 ?>";', 'site-footer-js' ) )[0],
+	slim_snippets_activate( $make( "<?php echo 'red'; ?>\nbody { color: red; }", 'site-css' ), true )[0],
+	slim_snippets_activate( $make( '<style>body { color: red; }</style>', 'site-css' ), true )[0],
+	slim_snippets_activate( $make( '<?xml version="1.0"?><svg></svg>', 'footer-content' ) )[0],
+	slim_snippets_activate( $make( "<?php\n\$slim_check = 1;" ) )[0],
+);
+$check(
+	array( 'error', 'error', 'error', 'error', 'ok', 'ok', 'ok' ) === $tag_states,
+	'Short <? tag refused in HTML; PHP refused in CSS and JavaScript, also when already active: ' . wp_json_encode( $tag_states )
+);
+
 $slim_done = true;
 echo $slim_fail ? "\n$slim_fail FAILED\n" : "\nALL PASSED\n";
