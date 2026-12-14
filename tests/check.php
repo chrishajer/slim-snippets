@@ -430,9 +430,10 @@ $check(
 
 // 51. View details has a tab for each readme.txt section, in readme order, with
 // the release notes as Changelog, and the release date. The readme is escaped
-// (also inside backticks), and only https links are made.
+// (also inside backticks), and only https links are made, which say they
+// open in a new tab.
 $want = array(
-	'description' => '<p>A <strong>bold</strong> <code>&lt;b&gt;**x**&lt;/b&gt;</code> <a href="https://example.com/?a=1&amp;b=2" target="_blank">link</a> [no](javascript:alert(1)).</p><ul><li>one</li><li>two</li></ul>',
+	'description' => '<p>A <strong>bold</strong> <code>&lt;b&gt;**x**&lt;/b&gt;</code> <a href="https://example.com/?a=1&amp;b=2" target="_blank">link<span class="screen-reader-text"> (opens in a new tab)</span></a> [no](javascript:alert(1)).</p><ul><li>one</li><li>two</li></ul>',
 	'faq'         => '<h4>Q &lt;i&gt;?</h4><ol><li>step</li><li>next</li></ol>',
 	'credits'     => '<p>Thanks.</p>',
 	'changelog'   => '<p>notes</p>',
@@ -440,6 +441,30 @@ $want = array(
 $check(
 	$want === $info->sections && '2026-12-06T18:00:00Z' === $info->last_updated,
 	'details tabs from readme: ' . wp_json_encode( array( $info->sections, $info->last_updated ) )
+);
+
+// 54. The real readme.txt shows correctly in View details: every "= Heading ="
+// line becomes a heading and every list line one item. The converter needs a
+// blank line after each heading and one line per list item, so this fails a
+// release whose readme the window would show wrong. A readme with a heading
+// followed directly by text, or a wrapped list item, must fail.
+$readme_ok   = function ( $readme ) {
+	$body = strstr( $readme, '== Changelog ==', true );
+	$body = false === $body ? $readme : $body;
+	$html = implode( '', slim_snippets_readme_sections( $body ) );
+	return preg_match_all( '/^=\s*[^=].*=\s*$/m', $body ) === substr_count( $html, '<h4>' )
+		&& preg_match_all( '/^\s*(?:\*|\d+\.) /m', $body ) === substr_count( $html, '<li>' );
+};
+$real_readme = (string) file_get_contents( dirname( SLIM_SNIPPETS_FILE ) . '/readme.txt' );
+$real_keys   = array_keys( slim_snippets_readme_sections( $real_readme ) );
+$bad_readmes = array(
+	"== FAQ ==\n\n= Question? =\nAnswer.\n",
+	"== Description ==\n\n* one item that\n  wraps to a second line\n* two\n",
+);
+$check(
+	$readme_ok( $real_readme ) && array( 'description', 'installation', 'faq', 'credits' ) === $real_keys
+	&& array() === array_filter( $bad_readmes, $readme_ok ),
+	'readme.txt headings and lists show correctly in View details: ' . wp_json_encode( array( $readme_ok( $real_readme ), $real_keys ) )
 );
 
 // 38. "Tested up to: 7.1" is sent as 7.1.999. Dashboard > Updates compares it
@@ -1214,6 +1239,45 @@ $check(
 	0 === strpos( get_post_field( 'post_content', $switched ), 'add_action' ) && array( 'error', 'error' ) === $no_tag_states
 	&& 'draft' === get_post_status( $switched ) && array() === $not_php,
 	'PHP without its tag refused in HTML scopes (scope switch, 1.7.3 leftover); HTML, text, JS, comments allowed: ' . wp_json_encode( array( $no_tag_states, array_values( $not_php ) ) )
+);
+
+// 53. PHP in CSS and JavaScript: <?php and <?= are refused, also in an active
+// snippet saved again, which turns off with a notice saying so (CSS with its own
+// <style> tag stays active with a warning). A bare <?, as in JavaScript regular
+// expressions, is fine there. In HTML any <? but <?xml is refused.
+$tag_states = array(
+	slim_snippets_activate( $make( "<? echo 'slim check'; ?>", 'footer-content' ) )[0],
+	slim_snippets_activate( $make( '<p><?echo 1?></p>', 'footer-content' ) )[0],
+	slim_snippets_activate( $make( "<?php echo 'red'; ?>\nbody { color: red; }", 'site-css' ) )[0],
+	slim_snippets_activate( $make( 'var x = "<?= 1 ?>";', 'site-footer-js' ) )[0],
+	slim_snippets_activate( $make( "<?php echo 'red'; ?>\nbody { color: red; }", 'site-css' ), true )[0],
+	slim_snippets_activate( $make( '<style>body { color: red; }</style>', 'site-css' ), true )[0],
+	slim_snippets_activate( $make( '<?xml version="1.0"?><svg></svg>', 'footer-content' ) )[0],
+	slim_snippets_activate( $make( "<?php\n\$slim_check = 1;" ) )[0],
+	slim_snippets_activate( $make( "var slim_a = /^<?([^>]*)>?$/;\nvar slim_b = s.split( '<? ' );", 'site-footer-js' ) )[0],
+	slim_snippets_activate( $make( 'body { color: <?= 1 ?>; }', 'site-css' ) )[0],
+	slim_snippets_activate( $make( '<p><?php echo 1; ?></p>', 'footer-content' ) )[0],
+	slim_snippets_activate( $make( "var slim_x = '<?xml version=\"1.0\"?>';", 'site-footer-js' ) )[0],
+	slim_snippets_activate( $make( '<style><?php echo 1; ?></style>', 'site-css' ), true )[0],
+);
+$to_off = $make( 'var slim_check = "<?= 1 ?>";', 'site-footer-js' );
+slim_snippets_set_status( $to_off, 'publish' );
+delete_transient( 'slim_snippets_notices_' . get_current_user_id() );
+$_POST = array(
+	'slim_snippets_nonce'  => wp_create_nonce( 'slim_snippets_save' ),
+	'post_ID'              => $to_off,
+	'slim_snippets_action' => 'save',
+	'slim_snippets_scope'  => 'site-footer-js',
+);
+wp_update_post( array( 'ID' => $to_off ) );
+$_POST     = array();
+$off_notes = wp_list_pluck( (array) get_transient( 'slim_snippets_notices_' . get_current_user_id() ), 1 );
+$check(
+	array( 'error', 'error', 'error', 'error', 'error', 'ok', 'ok', 'ok', 'ok', 'error', 'error', 'ok', 'error' ) === $tag_states
+	&& 'draft' === get_post_status( $to_off )
+	&& array( '"slim check" was turned off: ' . slim_snippets_tag_error( 'site-footer-js', '<?= 1 ?>' ) ) === $off_notes
+	&& slim_snippets_tag_error( 'site-footer-js', '<?= 1 ?>' ) === get_post_meta( $to_off, '_slim_snippets_error', true ),
+	'PHP tags: HTML any <?, CSS and JS <?php and <?= (regex <? allowed); saving an active one turns it off and says so: ' . wp_json_encode( array( $tag_states, get_post_status( $to_off ), $off_notes ) )
 );
 
 $slim_done = true;
