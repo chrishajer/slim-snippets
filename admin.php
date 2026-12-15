@@ -219,6 +219,21 @@ function slim_snippets_print_lists( $lists ) {
  */
 
 /**
+ * The code editor settings, or false when there is no code editor (the user
+ * turned syntax highlighting off, or a filter removed the settings). Enqueues
+ * the editor once, so the scripts, the help text, and the editor agree.
+ *
+ * @return array|false
+ */
+function slim_snippets_code_editor() {
+	static $settings = null;
+	if ( null === $settings ) {
+		$settings = wp_enqueue_code_editor( array( 'type' => 'text/x-php' ) );
+	}
+	return $settings;
+}
+
+/**
  * Code editor language for each scope that is not PHP.
  *
  * @return string[] Scope => CodeMirror mode.
@@ -283,7 +298,7 @@ add_action(
 		<div id="slim-snippets-editor">
 			<p><label for="slim-snippets-code" id="slim-snippets-code-label"><strong><?php esc_html_e( 'Code', 'slim-snippets' ); ?></strong></label></p>
 			<?php // Only with the code editor: the plain textarea needs no keyboard help. Without JavaScript, core's hide-if-no-js hides it; the script hides it if the editor fails. ?>
-			<p id="slim-snippets-code-help" class="description hide-if-no-js"<?php echo wp_script_is( 'code-editor' ) ? '' : ' hidden'; ?>><?php esc_html_e( 'In the code editor, the Tab key enters a tab character. To move out of the editor, press the Esc key and then the Tab key. To save, press Ctrl+S (Command+S on a Mac).', 'slim-snippets' ); ?></p>
+			<p id="slim-snippets-code-help" class="description hide-if-no-js"<?php echo slim_snippets_code_editor() ? '' : ' hidden'; ?>><?php esc_html_e( 'In the code editor, the Tab key enters a tab character. To move out of the editor, press the Esc key and then the Tab key. To save, press Ctrl+S (Command+S on a Mac).', 'slim-snippets' ); ?></p>
 			<?php
 			// CSS and JavaScript are printed inside a <style> or <script> tag. The tag
 			// shows above and below the code, so it is not pasted in as well, and the
@@ -300,8 +315,8 @@ add_action(
 			// the head. The name for screen readers is set here too; the scope, keyboard,
 			// and error parts still wait for ready. The error notice comes later in the
 			// page (Snippet box), so PHP says whether it will be there.
-			if ( wp_script_is( 'code-editor' ) ) {
-				$settings                       = wp_get_code_editor_settings( array( 'type' => 'text/x-php' ) );
+			$settings = slim_snippets_code_editor();
+			if ( $settings ) {
 				$settings['codemirror']['mode'] = isset( $modes[ $scope ] ) ? $modes[ $scope ] : 'text/x-php';
 				$described                      = 'slim-snippets-code-help slim-snippets-tag-help' . ( get_post_meta( $post->ID, '_slim_snippets_error', true ) ? ' slim-snippets-error' : '' );
 				wp_print_inline_script_tag(
@@ -635,7 +650,7 @@ add_action(
 			)
 		);
 
-		if ( false === wp_enqueue_code_editor( array( 'type' => 'text/x-php' ) ) ) {
+		if ( ! slim_snippets_code_editor() ) {
 			return; // The user turned syntax highlighting off: plain textarea.
 		}
 		wp_add_inline_script(
