@@ -294,6 +294,46 @@ add_action(
 			<p id="slim-snippets-tag-help" class="description"<?php echo $tag[2] ? '' : ' hidden'; ?>><?php echo esc_html( $tag[2] ); ?></p>
 			<div id="slim-snippets-tag-open" class="slim-snippets-tag" dir="ltr" aria-hidden="true"<?php echo $tag[0] ? '' : ' hidden'; ?>><?php echo esc_html( $tag[0] ); ?></div>
 			<textarea id="slim-snippets-code" name="content" class="widefat code" rows="20" spellcheck="false" aria-describedby="slim-snippets-tag-help"><?php echo esc_textarea( $code ); ?></textarea>
+			<?php
+			// Start the code editor here instead of at jQuery ready, which waits for every
+			// footer script, so the plain text shows only briefly. code-editor.js loads in
+			// the head. The name for screen readers is set here too; the scope, keyboard,
+			// and error parts still wait for ready. The error notice comes later in the
+			// page (Snippet box), so PHP says whether it will be there.
+			if ( wp_script_is( 'code-editor' ) ) {
+				$settings                       = wp_get_code_editor_settings( array( 'type' => 'text/x-php' ) );
+				$settings['codemirror']['mode'] = isset( $modes[ $scope ] ) ? $modes[ $scope ] : 'text/x-php';
+				$described                      = 'slim-snippets-code-help slim-snippets-tag-help' . ( get_post_meta( $post->ID, '_slim_snippets_error', true ) ? ' slim-snippets-error' : '' );
+				wp_print_inline_script_tag(
+					sprintf(
+						'( function ( $ ) {
+							var settings = %1$s;
+							// Esc then Tab (or Shift+Tab) leaves the editor. Core\'s defaults do nothing,
+							// which would trap keyboard users inside it.
+							settings.onTabNext = function () { $( "#slim-snippets-desc" ).trigger( "focus" ); };
+							settings.onTabPrevious = function () { $( "#title" ).trigger( "focus" ); };
+							var editor;
+							try {
+								editor = wp.codeEditor.initialize( "slim-snippets-code", settings ).codemirror;
+							} catch ( e ) {
+								window.console && console.error( e );
+								return;
+							}
+							// Name and describe the editor for screen readers, as core\'s file editors do.
+							$( editor.display.lineDiv ).attr( {
+								role: "textbox",
+								"aria-multiline": "true",
+								"aria-labelledby": "slim-snippets-code-label",
+								"aria-describedby": %2$s
+							} );
+							$( "#slim-snippets-code-label" ).on( "click", function () { editor.focus(); } );
+						} )( jQuery );',
+						wp_json_encode( $settings ),
+						wp_json_encode( $described )
+					)
+				);
+			}
+			?>
 			<div id="slim-snippets-tag-close" class="slim-snippets-tag" dir="ltr" aria-hidden="true"<?php echo $tag[1] ? '' : ' hidden'; ?>><?php echo esc_html( $tag[1] ); ?></div>
 			<p><label for="slim-snippets-desc"><strong><?php esc_html_e( 'Description', 'slim-snippets' ); ?></strong></label></p>
 			<textarea id="slim-snippets-desc" name="excerpt" class="widefat" rows="7"><?php echo esc_textarea( $desc ); ?></textarea>
@@ -595,37 +635,22 @@ add_action(
 			)
 		);
 
-		$settings = wp_enqueue_code_editor( array( 'type' => 'text/x-php' ) );
-		if ( false === $settings ) {
+		if ( false === wp_enqueue_code_editor( array( 'type' => 'text/x-php' ) ) ) {
 			return; // The user turned syntax highlighting off: plain textarea.
 		}
 		wp_add_inline_script(
 			'code-editor',
 			sprintf(
 				'jQuery( function ( $ ) {
-					var modes = %2$s;
-					var settings = %1$s;
-					// Esc then Tab (or Shift+Tab) leaves the editor. Core\'s defaults do nothing,
-					// which would trap keyboard users inside it.
-					settings.onTabNext = function () { $( "#slim-snippets-desc" ).trigger( "focus" ); };
-					settings.onTabPrevious = function () { $( "#title" ).trigger( "focus" ); };
-					var editor;
-					try {
-						editor = wp.codeEditor.initialize( "slim-snippets-code", settings ).codemirror;
-					} catch ( e ) {
-						window.console && console.error( e );
+					var modes = %s;
+					// The editor was started right after the textarea (edit_form_after_title).
+					var box = $( "#slim-snippets-editor .CodeMirror" )[0];
+					if ( ! box ) {
 						// Plain textarea: its Tab key and Ctrl+S work as usual, so the help would be wrong.
 						$( "#slim-snippets-code-help" ).prop( "hidden", true );
 						return;
 					}
-					// Name and describe the editor for screen readers, as core\'s file editors do.
-					$( editor.display.lineDiv ).attr( {
-						role: "textbox",
-						"aria-multiline": "true",
-						"aria-labelledby": "slim-snippets-code-label",
-						"aria-describedby": "slim-snippets-code-help slim-snippets-tag-help" + ( $( "#slim-snippets-error" ).length ? " slim-snippets-error" : "" )
-					} );
-					$( "#slim-snippets-code-label" ).on( "click", function () { editor.focus(); } );
+					var editor = box.CodeMirror;
 					// Ctrl+S or Cmd+S in the editor clicks Save instead of opening the browser\'s Save Page dialog.
 					var save = function () { $( "#submitdiv button[value=save]" ).trigger( "click" ); };
 					editor.addKeyMap( { "Ctrl-S": save, "Cmd-S": save } );
@@ -644,7 +669,6 @@ add_action(
 						} );
 					}
 				} );',
-				wp_json_encode( $settings ),
 				wp_json_encode( $modes )
 			)
 		);
