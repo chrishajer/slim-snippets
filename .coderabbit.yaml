@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+reviews:
+  profile: assertive
+  path_instructions:
+    - path: "**/*.php"
+      instructions: "WordPress plugin. Minimum WordPress 6.0 and PHP 7.4: flag newer functions or syntax. Check escaping on output, sanitizing on input, nonces, and capability checks (slim_snippets_cap()). Snippets run through eval on purpose; flag only paths where a user without the capability could reach it."
+    - path: "{readme.txt,changelog.txt,README.md}"
+      instructions: Use the serial (Oxford) comma in lists of three or more. Changelog lines are short, start with a past-tense verb, and go in the order Security, Added, Updated, Fixed, Removed. No mention of a Pro version.
