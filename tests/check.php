@@ -1280,5 +1280,121 @@ $check(
 	'PHP tags: HTML any <?, CSS and JS <?php and <?= (regex <? allowed); saving an active one turns it off and says so: ' . wp_json_encode( array( $tag_states, get_post_status( $to_off ), $off_notes ) )
 );
 
+// 55. An update is installed only if its zip is signed with one of the plugin's
+// keys and is not older than the installed version. Everything else is refused
+// and its download deleted. The check also covers an update from another URL
+// and a zip another filter already supplied; other plugins' downloads make no
+// request. WordPress's own trusted keys are not changed.
+require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+require_once ABSPATH . 'wp-admin/includes/class-pclzip.php';
+$sig_pair  = sodium_crypto_sign_keypair();
+$sig_other = sodium_crypto_sign_keypair();
+$sig_keys  = array( base64_encode( sodium_crypto_sign_publickey( $sig_pair ) ) );
+$sig_files = array();
+$sig_zip   = function ( $version ) use ( &$sig_files ) {
+	$file        = wp_tempnam( 'slim-check.zip' );
+	$sig_files[] = $file;
+	unlink( $file );
+	( new PclZip( $file ) )->create( array( array( PCLZIP_ATT_FILE_NAME => 'slim-snippets/slim-snippets.php', PCLZIP_ATT_FILE_CONTENT => "<?php\n/**\n * Version:           $version\n */\n" ) ) );
+	return file_get_contents( $file );
+};
+$sign      = function ( $zip, $pair ) {
+	return base64_encode( sodium_crypto_sign_detached( hash( 'sha384', $zip, true ), sodium_crypto_sign_secretkey( $pair ) ) ) . "\n";
+};
+$sig_new   = $sig_zip( '99.0.0' );
+$sig_same  = $sig_zip( SLIM_SNIPPETS_VERSION );
+$sig_old   = $sig_zip( '0.0.1' );
+$sig_tamp  = $sig_new;
+$sig_tamp[ strlen( $sig_tamp ) - 1 ] = chr( ord( $sig_tamp[ strlen( $sig_tamp ) - 1 ] ) ^ 1 );
+$sig_body  = '';
+$sig_sig   = null;
+$sig_calls = array();
+$sig_temp  = array();
+$sig_mock  = function ( $pre, $args, $url ) use ( &$sig_body, &$sig_sig, &$sig_calls, &$sig_temp ) {
+	$sig_calls[] = $url;
+	$is_sig      = '.sig' === substr( $url, -4 );
+	if ( $is_sig && is_wp_error( $sig_sig ) ) {
+		return $sig_sig;
+	}
+	if ( ! empty( $args['filename'] ) ) {
+		$sig_temp[] = $args['filename'];
+		file_put_contents( $args['filename'], $sig_body );
+	}
+	$code = $is_sig && null === $sig_sig ? 404 : 200;
+	return array( 'response' => array( 'code' => $code, 'message' => '' ), 'body' => $is_sig ? (string) $sig_sig : '', 'headers' => array(), 'cookies' => array() );
+};
+$sig_up    = new WP_Upgrader( new Automatic_Upgrader_Skin() );
+$sig_up->init();
+$sig_mine  = array( 'plugin' => $mine );
+$sig_run   = function ( $body, $sig, $package, $extra, $reply = false ) use ( &$sig_body, &$sig_sig, $sig_up, $sig_keys ) {
+	$sig_body = $body;
+	$sig_sig  = $sig;
+	$got      = slim_snippets_checked_download( $reply, $package, $sig_up, $extra, $sig_keys );
+	if ( is_string( $got ) && is_file( $got ) ) {
+		$same = file_get_contents( $got ) === $body;
+		unlink( $got );
+		return $same ? 'ok' : 'wrong file';
+	}
+	return is_wp_error( $got ) ? $got->get_error_code() : $got;
+};
+$sig_filter = has_filter( 'wp_trusted_keys' );
+add_filter( 'pre_http_request', $sig_mock, 10, 3 );
+$sig_got   = array(
+	'signed'         => $sig_run( $sig_new, $sign( $sig_new, $sig_pair ), $zip, $sig_mine ),
+	'same version'   => $sig_run( $sig_same, $sign( $sig_same, $sig_pair ), $zip, $sig_mine ),
+	'second line'    => $sig_run( $sig_new, $sign( $sig_new, $sig_other ) . $sign( $sig_new, $sig_pair ), $zip, $sig_mine ),
+	'replaced reply' => $sig_run( $sig_new, $sign( $sig_new, $sig_pair ), $zip, $sig_mine, '/tmp/other.zip' ),
+	'tampered'       => $sig_run( $sig_tamp, $sign( $sig_new, $sig_pair ), $zip, $sig_mine ),
+	'wrong key'      => $sig_run( $sig_new, $sign( $sig_new, $sig_other ), $zip, $sig_mine ),
+	'no signature'   => $sig_run( $sig_new, null, $zip, $sig_mine ),
+	'garbage'        => $sig_run( $sig_new, '<html>', $zip, $sig_mine ),
+	'request failed' => $sig_run( $sig_new, new WP_Error( 'http_request_failed', 'down' ), $zip, $sig_mine ),
+	'old version'    => $sig_run( $sig_old, $sign( $sig_old, $sig_pair ), $zip, $sig_mine ),
+	'not a zip'      => $sig_run( 'text', $sign( 'text', $sig_pair ), $zip, $sig_mine ),
+	'other URL'      => $sig_run( $sig_new, null, 'https://example.com/a.zip', $sig_mine ),
+	'install'        => $sig_run( $sig_new, null, $zip, array() ),
+);
+// The plugin's own hook, with its real keys.
+$sig_sig   = $sign( $sig_new, $sig_pair );
+$sig_body  = $sig_new;
+$sig_hook  = apply_filters( 'upgrader_pre_download', false, $zip, $sig_up, $sig_mine );
+$sig_calls = array();
+$sig_skip  = array(
+	$sig_run( $sig_new, null, 'https://example.com/other.zip', array( 'plugin' => 'other/other.php' ) ),
+	$sig_run( $sig_new, null, 'https://github.com/other/slim-snippets/releases/download/v1/slim-snippets.zip', array() ),
+	$sig_run( $sig_new, null, 'https://example.com/other.zip', array(), '/tmp/other.zip' ),
+);
+remove_filter( 'pre_http_request', $sig_mock, 10 );
+$sig_left  = array_filter( array_unique( $sig_temp ), 'file_exists' );
+array_map( 'wp_delete_file', array_merge( $sig_files, $sig_left ) );
+$sig_want  = array(
+	'signed'         => 'ok',
+	'same version'   => 'ok',
+	'second line'    => 'ok',
+	'replaced reply' => 'ok',
+	'tampered'       => 'signature_verification_failed',
+	'wrong key'      => 'signature_verification_failed',
+	'no signature'   => 'signature_verification_no_signature',
+	'garbage'        => 'signature_verification_failed',
+	'request failed' => 'http_request_failed',
+	'old version'    => 'slim_snippets_old_version',
+	'not a zip'      => 'slim_snippets_old_version',
+	'other URL'      => 'signature_verification_no_signature',
+	'install'        => 'signature_verification_no_signature',
+);
+$check(
+	$sig_want === $sig_got && is_wp_error( $sig_hook ) && 'signature_verification_failed' === $sig_hook->get_error_code()
+	&& array( false, false, '/tmp/other.zip' ) === $sig_skip && array() === $sig_calls
+	&& array() === $sig_left && $sig_temp && has_filter( 'wp_trusted_keys' ) === $sig_filter,
+	'only a signed zip that is not older is installed: ' . wp_json_encode( array( $sig_got, $sig_skip, $sig_calls, array_values( $sig_left ) ) )
+);
+
+// 56. The plugin has two different signing keys, each a valid Ed25519 public key.
+$sig_raw = array_unique( array_map( 'base64_decode', SLIM_SNIPPETS_SIGNING_KEYS ) );
+$check(
+	2 === count( $sig_raw ) && array( 32, 32 ) === array_map( 'strlen', array_values( $sig_raw ) ),
+	'two signing keys: ' . wp_json_encode( SLIM_SNIPPETS_SIGNING_KEYS )
+);
+
 $slim_done = true;
 echo $slim_fail ? "\n$slim_fail FAILED\n" : "\nALL PASSED\n";

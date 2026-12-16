@@ -899,3 +899,15 @@ if ( is_admin() ) {
 if ( is_admin() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
 	require_once __DIR__ . '/updater.php';
 }
+
+// Hooked everywhere, because a site management tool can run an update outside
+// those. Last, so no other plugin can replace the zip that was checked.
+add_filter(
+	'upgrader_pre_download',
+	function ( $reply, $package, $upgrader, $hook_extra = array() ) {
+		require_once __DIR__ . '/updater.php';
+		return slim_snippets_checked_download( $reply, $package, $upgrader, $hook_extra );
+	},
+	PHP_INT_MAX,
+	4
+);
