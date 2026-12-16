@@ -8,7 +8,11 @@
  * WordPress decides how often to check (every 12 hours, or sooner on the
  * Plugins and Updates screens), so nothing is cached here.
  *
- * Loaded in the admin, in WP-Cron and in WP-CLI, where update checks run.
+ * Before an update is installed, its zip is checked against the release's
+ * slim-snippets.zip.sig, made with a key that is not on GitHub.
+ *
+ * Loaded in the admin, in WP-Cron and in WP-CLI, where update checks run, and
+ * wherever WordPress downloads an update.
  *
  * @package Slim_Snippets
  */
@@ -16,6 +20,15 @@
 defined( 'ABSPATH' ) || exit;
 
 const SLIM_SNIPPETS_REPO = 'chrishajer/slim-snippets';
+
+/**
+ * Public keys (Ed25519, base64) that a release can be signed with: the key used
+ * for every release, and a backup for when that one is lost or has to be replaced.
+ */
+const SLIM_SNIPPETS_SIGNING_KEYS = array(
+	'ulhFJzqtZ9CiPE/UWxGNzx0Z4e0QcbhS19Bp1fVrym4=',
+	'SGrUiB0xYf4T77y36zc3U+i+T1cD9RzfZAdby40w4+s=',
+);
 
 add_filter( 'update_plugins_github.com', 'slim_snippets_update_check', 10, 3 );
 add_filter( 'plugins_api', 'slim_snippets_update_details', 10, 3 );
@@ -85,6 +98,65 @@ function slim_snippets_latest_release() {
 		'readme'  => $readme,
 		'compat'  => $compat,
 	);
+}
+
+/**
+ * Download this plugin's zip and check it before WordPress installs it. The zip
+ * must be signed with one of the plugin's keys and must not be older than the
+ * installed version, so an old release cannot be published again as a new one.
+ * There is no setting to skip this. A zip uploaded by hand is not checked.
+ *
+ * @param false|string|WP_Error $reply      Result from an earlier filter.
+ * @param string                $package    Zip URL or path.
+ * @param WP_Upgrader           $upgrader   The upgrader, for its messages.
+ * @param array                 $hook_extra What is updated: 'plugin' is the plugin file.
+ * @param string[]              $keys       Public keys. Only the self-check passes its own.
+ * @return false|string|WP_Error $reply for anything else, or the path to the
+ *                               checked zip, or the reason it was refused.
+ */
+function slim_snippets_checked_download( $reply, $package, $upgrader, $hook_extra, $keys = SLIM_SNIPPETS_SIGNING_KEYS ) {
+	$is_update = isset( $hook_extra['plugin'] ) && plugin_basename( SLIM_SNIPPETS_FILE ) === $hook_extra['plugin'];
+	$is_ours   = 0 === stripos( (string) $package, 'https://github.com/' . SLIM_SNIPPETS_REPO . '/releases/download/' );
+	if ( is_wp_error( $reply ) || ( ! $is_update && ! $is_ours ) ) {
+		return $reply;
+	}
+
+	$response = wp_safe_remote_get( $package . '.sig', array( 'limit_response_size' => 10 * KB_IN_BYTES ) );
+	if ( is_wp_error( $response ) ) {
+		return $response;
+	}
+	$signatures = 200 === wp_remote_retrieve_response_code( $response )
+		? array_filter( array_map( 'trim', explode( "\n", wp_remote_retrieve_body( $response ) ) ) )
+		: array();
+
+	$zip = download_url( $package );
+	if ( is_wp_error( $zip ) ) {
+		return $zip;
+	}
+
+	// Only this plugin's keys, and only for this check: WordPress.org's key
+	// cannot sign this plugin, and these keys cannot sign anything else.
+	$only_ours = function () use ( $keys ) {
+		return $keys;
+	};
+	add_filter( 'wp_trusted_keys', $only_ours, PHP_INT_MAX );
+	$result = verify_file_signature( $zip, $signatures, 'slim-snippets.zip' );
+	remove_filter( 'wp_trusted_keys', $only_ours, PHP_INT_MAX );
+
+	if ( true === $result ) {
+		// Read from the zip: once it is unpacked, WordPress may already have
+		// deactivated the plugin for the update.
+		require_once ABSPATH . 'wp-admin/includes/class-pclzip.php';
+		$files   = ( new PclZip( $zip ) )->extract( PCLZIP_OPT_BY_NAME, 'slim-snippets/slim-snippets.php', PCLZIP_OPT_EXTRACT_AS_STRING );
+		$header  = isset( $files[0]['content'] ) ? $files[0]['content'] : '';
+		$version = preg_match( '/^ \* Version:\s*(\S+)/m', $header, $match ) ? $match[1] : '0';
+		if ( version_compare( $version, SLIM_SNIPPETS_VERSION, '>=' ) ) {
+			return $zip;
+		}
+		$result = new WP_Error( 'slim_snippets_old_version', $upgrader->strings['incompatible_archive'], "$version < " . SLIM_SNIPPETS_VERSION );
+	}
+	wp_delete_file( $zip );
+	return $result;
 }
 
 /**
