@@ -901,7 +901,7 @@ if ( is_admin() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
 }
 
 // Hooked everywhere, because a site management tool can run an update outside
-// those. Last, so no other plugin can replace the zip that was checked.
+// those. Last, so a zip from another plugin's filter is not used unchecked.
 add_filter(
 	'upgrader_pre_download',
 	function ( $reply, $package, $upgrader, $hook_extra = array() ) {
