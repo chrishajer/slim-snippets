@@ -1,9 +1,10 @@
 <?php
 /**
- * Uninstall: remove the plugin's options. Snippets themselves are kept, so
- * reinstalling and activating the plugin brings them back as they were,
- * unless "Delete all snippets and tags when the plugin is deleted" is on in
- * Snippets > Settings. On multisite each site has its own setting.
+ * Uninstall: remove the plugin's options and each user's Sort order screen
+ * option. Snippets themselves are kept, so reinstalling and activating the
+ * plugin brings them back as they were, unless "Delete all snippets and tags
+ * when the plugin is deleted" is on in Snippets > Settings. On multisite each
+ * site has its own setting.
  *
  * @package Slim_Snippets
  */
@@ -38,7 +39,6 @@ function slim_snippets_uninstall_site() {
 	foreach ( array( 'slim_snippets_active', 'slim_snippets_testing', 'slim_snippets_version', 'slim_snippets_delete_data' ) as $option ) {
 		delete_option( $option );
 	}
-	delete_metadata( 'user', 0, 'slim_snippets_sort', '', true ); // Every user's Sort order screen option.
 }
 
 // ponytail: one switch_to_blog() per site, which is fine once, at uninstall.
@@ -59,3 +59,7 @@ delete_option( 'slim_snippets_active' );
 delete_option( 'slim_snippets_testing' );
 delete_option( 'slim_snippets_version' );
 delete_option( 'slim_snippets_delete_data' );
+
+// Users are shared by every site, so this removes every user's Sort order
+// screen option at once, whatever the Clean up setting.
+delete_metadata( 'user', 0, 'slim_snippets_sort', '', true );

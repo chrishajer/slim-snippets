@@ -24,7 +24,7 @@ Run PHP, CSS, JavaScript, and HTML snippets without editing functions.php. Light
 * **Duplicate** a snippet from the snippets list. The copy is inactive, with "(Copy)" after its name, and opens for editing.
 * **Bulk actions** on the snippets list: Activate, Deactivate, and Export.
 * **List views:** All, Active, Inactive, Recently Active (snippets deactivated in the last 7 days), and Trash.
-* **Sorting, search, and revisions**, using WordPress functionality.
+* **Sorting, search, and revisions**, using WordPress functionality, plus a Sort order screen option for the order the snippets list opens in.
 * **Import and export as JSON** in the same format as Code Snippets, so you can move PHP, CSS, JavaScript, and HTML snippets between the two plugins in either direction. Import several files at once, and choose whether the snippets arrive inactive (the default), keep the status from the file, or are all activated.
 * **Migrate from Code Snippets** on the same site in one click: choose what to copy, and Slim Snippets copies it, keeps active snippets active (except those the FAQ lists), and deactivates Code Snippets. It also lists where Code Snippets shortcodes, blocks, widgets, or functions are used, so you can replace them first.
 * **Clean up.** Deleting the plugin keeps your snippets unless "Delete all snippets and tags when the plugin is deleted" is turned on in Snippets > Settings.
@@ -95,7 +95,7 @@ That creates an inactive snippet, even with `--post_status=publish`, and `wp pos
 
 = What happens to my snippets if I delete the plugin? =
 
-By default, they stay in the database, so reinstalling the plugin brings them back. Only the plugin's options are removed. If "Delete all snippets and tags when the plugin is deleted" is turned on in Snippets > Settings, deleting the plugin also permanently deletes every snippet, including those in the Trash, with its revisions and tags. Export your snippets first if you want a copy.
+By default, they stay in the database, so reinstalling the plugin brings them back. Only the plugin's options and each user's Sort order screen option are removed. If "Delete all snippets and tags when the plugin is deleted" is turned on in Snippets > Settings, deleting the plugin also permanently deletes every snippet, including those in the Trash, with its revisions and tags. Export your snippets first if you want a copy.
 
 == Credits ==
 
