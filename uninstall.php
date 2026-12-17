@@ -38,6 +38,7 @@ function slim_snippets_uninstall_site() {
 	foreach ( array( 'slim_snippets_active', 'slim_snippets_testing', 'slim_snippets_version', 'slim_snippets_delete_data' ) as $option ) {
 		delete_option( $option );
 	}
+	delete_metadata( 'user', 0, 'slim_snippets_sort', '', true ); // Every user's Sort order screen option.
 }
 
 // ponytail: one switch_to_blog() per site, which is fine once, at uninstall.

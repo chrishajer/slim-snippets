@@ -874,7 +874,7 @@ function slim_snippets_toggle_style() {
 add_filter(
 	'manage_edit-slim_snippet_sortable_columns',
 	function ( $columns ) {
-		return array_merge(
+		$columns = array_merge(
 			$columns,
 			array(
 				'slim_priority' => 'menu_order',
@@ -883,6 +883,13 @@ add_filter(
 				'slim_modified' => 'modified',
 			)
 		);
+		// Show the Sort order screen option's arrow before any heading is clicked (WordPress 6.3+).
+		$sort = slim_snippets_list_sort();
+		if ( $sort ) {
+			list( , $column, $field, $order ) = slim_snippets_sort_choices()[ $sort ];
+			$columns[ $column ]               = array( $field, false, '', '', strtolower( $order ) );
+		}
+		return $columns;
 	}
 );
 
@@ -1067,15 +1074,108 @@ add_filter(
 add_action(
 	'pre_get_posts',
 	function ( $query ) {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- View filter.
-		if ( ! is_admin() || ! $query->is_main_query() || 'slim_snippet' !== $query->get( 'post_type' ) || empty( $_GET['slim_recent'] ) ) {
+		if ( ! is_admin() || ! $query->is_main_query() || 'slim_snippet' !== $query->get( 'post_type' ) ) {
 			return;
 		}
-		foreach ( slim_snippets_recent_args() as $key => $value ) {
-			$query->set( $key, $value );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- View filter.
+		if ( ! empty( $_GET['slim_recent'] ) ) {
+			foreach ( slim_snippets_recent_args() as $key => $value ) {
+				$query->set( $key, $value );
+			}
+		}
+		$sort = slim_snippets_list_sort();
+		if ( $sort ) {
+			list( , , $field, $order ) = slim_snippets_sort_choices()[ $sort ];
+			$orderby                   = array( $field => $order );
+			if ( 'ID' !== $field && 'title' !== $field ) {
+				$orderby['title'] = 'ASC'; // Snippets with the same priority or time, by name.
+			}
+			$query->set( 'orderby', $orderby );
 		}
 	}
 );
+
+/**
+ * Orders for the snippets list's Sort order screen option, by label: label,
+ * column, query orderby (also the column's sortable orderby), and direction.
+ *
+ * @return array<string, array{0: string, 1: string, 2: string, 3: string}>
+ */
+function slim_snippets_sort_choices() {
+	$choices = array(
+		'id_desc'       => array( __( 'ID, newest first', 'slim-snippets' ), 'slim_id', 'ID', 'DESC' ),
+		'id_asc'        => array( __( 'ID, oldest first', 'slim-snippets' ), 'slim_id', 'ID', 'ASC' ),
+		'modified_desc' => array( __( 'Modified, newest first', 'slim-snippets' ), 'slim_modified', 'modified', 'DESC' ),
+		'modified_asc'  => array( __( 'Modified, oldest first', 'slim-snippets' ), 'slim_modified', 'modified', 'ASC' ),
+		'title_asc'     => array( __( 'Name, A to Z', 'slim-snippets' ), 'title', 'title', 'ASC' ),
+		'title_desc'    => array( __( 'Name, Z to A', 'slim-snippets' ), 'title', 'title', 'DESC' ),
+		'priority_desc' => array( __( 'Priority, highest first', 'slim-snippets' ), 'slim_priority', 'menu_order', 'DESC' ),
+		'priority_asc'  => array( __( 'Priority, lowest first', 'slim-snippets' ), 'slim_priority', 'menu_order', 'ASC' ),
+	);
+	uasort( $choices, fn( $a, $b ) => strnatcasecmp( $a[0], $b[0] ) ); // Alphabetical once translated.
+	return $choices;
+}
+
+/**
+ * The current user's Sort order screen option.
+ *
+ * @return string A key of slim_snippets_sort_choices().
+ */
+function slim_snippets_user_sort() {
+	$sort = get_user_meta( get_current_user_id(), 'slim_snippets_sort', true );
+	return is_string( $sort ) && isset( slim_snippets_sort_choices()[ $sort ] ) ? $sort : 'id_desc';
+}
+
+/**
+ * The Sort order screen option, when it applies to this request: not after a
+ * column heading is clicked, in Recently Active (newest turned off first), or
+ * in search results (core puts title matches first).
+ *
+ * @return string A key of slim_snippets_sort_choices(), or '' when it does not apply.
+ */
+function slim_snippets_list_sort() {
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- View check.
+	if ( ! empty( $_GET['orderby'] ) || ! empty( $_GET['slim_recent'] ) || ( isset( $_GET['s'] ) && '' !== $_GET['s'] ) ) {
+		return '';
+	}
+	return slim_snippets_user_sort();
+}
+
+// Sort order in Screen Options on the snippets list, after Pagination.
+add_filter(
+	'screen_settings',
+	function ( $settings, $screen ) {
+		if ( 'edit-slim_snippet' !== $screen->id ) {
+			return $settings;
+		}
+		$options = '';
+		foreach ( slim_snippets_sort_choices() as $key => $choice ) {
+			$options .= '<option value="' . esc_attr( $key ) . '"' . selected( $key, slim_snippets_user_sort(), false ) . '>' . esc_html( $choice[0] ) . '</option>';
+		}
+		return $settings . '<fieldset class="screen-options"><legend>' . esc_html__( 'Sort order', 'slim-snippets' ) . '</legend>'
+			. '<label for="slim-snippets-sort">' . esc_html__( 'Default order:', 'slim-snippets' ) . '</label> '
+			. '<select id="slim-snippets-sort" name="slim_snippets_sort">' . $options . '</select></fieldset>';
+	},
+	10,
+	2
+);
+
+/**
+ * Save the Sort order screen option. Core saves the form's other field (items
+ * per page) and redirects before admin_init, so this runs on wp_loaded.
+ */
+function slim_snippets_save_sort() {
+	if ( ! isset( $_POST['slim_snippets_sort'], $_POST['screenoptionnonce'] )
+		|| ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['screenoptionnonce'] ) ), 'screen-options-nonce' )
+		|| ! current_user_can( slim_snippets_cap() ) ) {
+		return;
+	}
+	$sort = sanitize_key( wp_unslash( $_POST['slim_snippets_sort'] ) );
+	if ( isset( slim_snippets_sort_choices()[ $sort ] ) ) {
+		update_user_meta( get_current_user_id(), 'slim_snippets_sort', $sort );
+	}
+}
+add_action( 'wp_loaded', 'slim_snippets_save_sort' );
 
 // Search tag names too. Core already searches the name, code and description.
 add_filter(
