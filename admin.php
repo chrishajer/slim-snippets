@@ -1386,7 +1386,11 @@ function slim_snippets_has_condition( $snippet ) {
  * @return array{0: string, 1: string, 2: int} State ('imported', 'trash', 'skipped' or 'error'), a note, and the new ID.
  */
 function slim_snippets_import_snippet( $snippet, $from_code_snippets = false, $keep_trash = false ) {
-	$scope = isset( $snippet['scope'] ) ? (string) $snippet['scope'] : 'global';
+	// A missing field gets its default. A field of the wrong type is not cast
+	// to "Array": a bad scope or code skips the snippet, anything else is
+	// treated as missing.
+	$scope = $snippet['scope'] ?? 'global';
+	$scope = is_string( $scope ) ? $scope : '';
 	$name  = sanitize_text_field( isset( $snippet['name'] ) ? $snippet['name'] : '' );
 	if ( ! empty( $snippet['trashed'] ) && ! $keep_trash ) {
 		/* translators: %s: snippet name */
@@ -1396,8 +1400,14 @@ function slim_snippets_import_snippet( $snippet, $from_code_snippets = false, $k
 		/* translators: 1: snippet name, 2: scope name from the export file */
 		return array( 'skipped', sprintf( __( '"%1$s": unsupported scope "%2$s"', 'slim-snippets' ), $name, $scope ), 0 );
 	}
+	$code = $snippet['code'] ?? '';
+	if ( ! is_string( $code ) ) {
+		/* translators: %s: snippet name */
+		return array( 'skipped', sprintf( __( '"%s": the code is not text', 'slim-snippets' ), $name ), 0 );
+	}
 
-	$desc = isset( $snippet['desc'] ) ? $snippet['desc'] : ( isset( $snippet['description'] ) ? $snippet['description'] : '' );
+	$desc = $snippet['desc'] ?? $snippet['description'] ?? '';
+	$desc = is_string( $desc ) ? $desc : '';
 	$desc = $from_code_snippets ? slim_snippets_html_to_text( $desc ) : $desc;
 	if ( slim_snippets_has_condition( $snippet ) ) {
 		$desc = trim( $desc . "\n\n" . __( 'This snippet ran only where a Code Snippets condition allowed. Add that condition to the snippet before activation.', 'slim-snippets' ) );
@@ -1408,9 +1418,10 @@ function slim_snippets_import_snippet( $snippet, $from_code_snippets = false, $k
 				'post_type'    => 'slim_snippet',
 				'post_status'  => 'draft',
 				'post_title'   => $name,
-				'post_excerpt' => (string) $desc,
-				'post_content' => isset( $snippet['code'] ) ? (string) $snippet['code'] : '',
-				'menu_order'   => max( 0, isset( $snippet['priority'] ) ? (int) $snippet['priority'] : 10 ),
+				'post_excerpt' => $desc,
+				'post_content' => $code,
+				// The edit screen's range. Blank or not a number: the default.
+				'menu_order'   => is_numeric( $snippet['priority'] ?? null ) ? (int) min( 2147483647, max( 0, (float) $snippet['priority'] ) ) : 10,
 				'meta_input'   => array( '_slim_snippets_scope' => $scope ),
 			)
 		),
