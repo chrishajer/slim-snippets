@@ -40,7 +40,7 @@ add_filter( 'plugins_api', 'slim_snippets_update_details', 10, 3 );
  *                    (published), readme (the release's readme.txt, or '')
  *                    and compat (tested, requires, requires_php from that
  *                    readme), or null when GitHub cannot be reached or the
- *                    release has no zip.
+ *                    release has no zip or readme.txt.
  */
 function slim_snippets_latest_release() {
 	// GitHub requires a user agent. WordPress's default one includes the site URL.
@@ -72,13 +72,16 @@ function slim_snippets_latest_release() {
 	}
 
 	// WordPress shows "Compatibility with WordPress" and blocks updates that
-	// need a newer WordPress or PHP, using these readme.txt headers.
-	$readme  = wp_remote_retrieve_body(
-		wp_remote_get(
-			'https://raw.githubusercontent.com/' . SLIM_SNIPPETS_REPO . '/' . rawurlencode( $data['tag_name'] ) . '/readme.txt',
-			array( 'user-agent' => $agent )
-		)
+	// need a newer WordPress or PHP, using these readme.txt headers. Without
+	// them an update could install on a site it cannot run on, so none is offered.
+	$response = wp_remote_get(
+		'https://raw.githubusercontent.com/' . SLIM_SNIPPETS_REPO . '/' . rawurlencode( $data['tag_name'] ) . '/readme.txt',
+		array( 'user-agent' => $agent )
 	);
+	if ( 200 !== wp_remote_retrieve_response_code( $response ) ) {
+		return null;
+	}
+	$readme  = wp_remote_retrieve_body( $response );
 	$compat  = array();
 	$headers = array(
 		'tested'       => 'Tested up to',
