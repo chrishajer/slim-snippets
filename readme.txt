@@ -69,7 +69,7 @@ To move snippets from Code Snippets on another site, export them there and impor
 2. On this site, go to Snippets > Import / Export, upload the file, and choose the status after import.
 3. If you imported them inactive, activate the snippets you want, one at a time or with the Activate bulk action.
 
-A snippet that is already here, with the same name and code, is skipped, so importing a file again adds no copies.
+A snippet with the same name and code as an active or inactive snippet in Slim Snippets is skipped, so importing a file again adds no copies.
 
 If the Code Snippets plugin is active on this site, use the migration above instead. While it is active, imported snippets stay inactive, so no snippet runs twice.
 
@@ -83,7 +83,7 @@ Add `define( 'SLIM_SNIPPETS_SAFE_MODE', true );` to `wp-config.php`, fix or deac
 
 = How do I get updates? =
 
-Slim Snippets updates from its releases on GitHub, not from WordPress.org. Update checks go to api.github.com and raw.githubusercontent.com without your site's address, and downloads come from github.com. The `Update URI` header stops WordPress.org from offering an unrelated plugin with the same name.
+Slim Snippets updates from its releases on GitHub, not from WordPress.org. Update checks go to api.github.com and raw.githubusercontent.com without your site's address, and downloads come from github.com. The `Update URI` header stops WordPress.org from offering an unrelated plugin with the same name. An update whose zip does not match its release's signature is refused. A zip you upload yourself is not checked.
 
 = Can I add snippets with WP-CLI? =
 
