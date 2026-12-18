@@ -1396,5 +1396,85 @@ $check(
 	'two signing keys: ' . wp_json_encode( SLIM_SNIPPETS_SIGNING_KEYS )
 );
 
+// 57. Import fields: a missing field gets its default, and so does a blank or
+// non-numeric priority. A priority is kept in the edit screen's range (0 to
+// 2147483647). A scope or code of the wrong type skips the snippet with a
+// note that names it; any other field of the wrong type counts as missing.
+// None of it raises a PHP warning.
+$fields = array(
+	'missing'     => array( array( 'name' => 'f missing' ), array( 'global', '', '', 10 ) ),
+	'blank'       => array( array( 'name' => 'f blank', 'code' => '', 'desc' => '', 'priority' => '' ), array( 'global', '', '', 10 ) ),
+	'null'        => array( array( 'name' => 'f null', 'scope' => null, 'code' => null, 'desc' => null, 'priority' => null ), array( 'global', '', '', 10 ) ),
+	'text prio'   => array( array( 'name' => 'f text', 'priority' => 'high' ), array( 'global', '', '', 10 ) ),
+	'string prio' => array( array( 'name' => 'f string', 'priority' => '7' ), array( 'global', '', '', 7 ) ),
+	'negative'    => array( array( 'name' => 'f negative', 'priority' => -5 ), array( 'global', '', '', 0 ) ),
+	'fraction'    => array( array( 'name' => 'f fraction', 'priority' => 2.9 ), array( 'global', '', '', 2 ) ),
+	'huge'        => array( array( 'name' => 'f huge', 'priority' => 1e20 ), array( 'global', '', '', 2147483647 ) ),
+	'wrong types' => array( array( 'name' => array( 'x' ), 'desc' => array( 'x' ), 'priority' => array( 1 ), 'tags' => array( array( 'x' ), 'alpha' ) ), array( 'global', '', '', 10 ) ),
+	'blank scope' => array( array( 'name' => 'f scope', 'scope' => '' ), array( 'skipped', '"f scope": unsupported scope ""' ) ),
+	'array scope' => array( array( 'name' => 'f scope', 'scope' => array( 'global' ) ), array( 'skipped', '"f scope": unsupported scope ""' ) ),
+	'array code'  => array( array( 'name' => 'f code', 'code' => array( 'x' ) ), array( 'skipped', '"f code": the code is not text' ) ),
+);
+$warn = array();
+set_error_handler( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler
+	function ( $no, $str ) use ( &$warn ) {
+		$warn[] = $str;
+		return true;
+	},
+	E_WARNING | E_NOTICE
+);
+$got = array();
+$ids = array();
+foreach ( $fields as $label => list( $in ) ) {
+	list( $state, $note, $id ) = slim_snippets_import_snippet( $in );
+	if ( $id ) {
+		$slim_made[]  = $id;
+		$ids[ $label ] = $id;
+		$post          = get_post( $id );
+		$got[ $label ] = array( slim_snippets_scope( $id ), $post->post_content, $post->post_excerpt, (int) $post->menu_order );
+	} else {
+		$got[ $label ] = array( $state, $note );
+	}
+}
+restore_error_handler();
+$odd = $ids['wrong types'] ?? 0;
+$check(
+	array_map( fn( $f ) => $f[1], $fields ) === $got && ! $warn
+	&& slim_snippets_default_title( $odd ) === get_the_title( $odd ) && array( 'alpha' ) === wp_get_post_terms( $odd, 'slim_snippet_tag', array( 'fields' => 'names' ) ),
+	'import field defaults and wrong types: ' . wp_json_encode( array( $got, $warn ) )
+);
+
+// 58. Nothing runs for a logged-out visitor (no nopriv or AJAX hooks). The
+// Editor and Subscriber from check 48 have none of the snippet and tag
+// capabilities, and a bulk action from the Editor is refused. Settings saves
+// with the snippets capability. (Multisite: only super admins have
+// manage_network_options, as slim_snippets_cap() intends.)
+$open = preg_grep( '/^(admin_post_nopriv|wp_ajax|wp_ajax_nopriv)_slim/', array_keys( $GLOBALS['wp_filter'] ) );
+$caps = array_diff( array_unique( array_merge( array_values( (array) get_post_type_object( 'slim_snippet' )->cap ), array_values( (array) get_taxonomy( 'slim_snippet_tag' )->cap ) ) ), array( 'read' ) );
+$held = array();
+foreach ( $slim_users as $user ) {
+	foreach ( $caps as $cap ) {
+		if ( user_can( $user, $cap ) ) {
+			$held[] = "$user: $cap";
+		}
+	}
+}
+add_filter( 'wp_die_handler', $die, PHP_INT_MAX );
+wp_set_current_user( $slim_users[0] );
+try {
+	apply_filters( 'handle_bulk_actions-edit-slim_snippet', '', 'slim_snippets_activate', array( $target ) );
+	$bulk = 'not refused';
+} catch ( RuntimeException $e ) {
+	$bulk = $e->getMessage();
+}
+array_splice( $GLOBALS['wp_current_filter'], $depth );
+remove_filter( 'wp_die_handler', $die, PHP_INT_MAX );
+wp_set_current_user( $admin );
+$check(
+	! $open && array( slim_snippets_cap() ) === array_values( $caps ) && ! $held && false !== strpos( $bulk, 'not allowed' ) && 'draft' === get_post_status( $target )
+	&& slim_snippets_cap() === apply_filters( 'option_page_capability_slim-snippets', 'manage_options' ),
+	'no logged-out hooks, no snippet capabilities for Editor or Subscriber, bulk action refused: ' . wp_json_encode( array( $open, array_values( $caps ), $held, $bulk ) )
+);
+
 $slim_done = true;
 echo $slim_fail ? "\n$slim_fail FAILED\n" : "\nALL PASSED\n";
