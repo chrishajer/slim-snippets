@@ -754,7 +754,7 @@ $check( array( 1, 1, 1, 0 ) === $counts, 'tag count: inactive, active, inactive,
 // snippets are never deleted, and is skipped where a table cannot roll back.
 global $wpdb;
 // phpcs:disable WordPress.DB -- Counts rows directly, inside a transaction.
-$un_tables  = array( $wpdb->posts, $wpdb->postmeta, $wpdb->terms, $wpdb->term_taxonomy, $wpdb->term_relationships, $wpdb->options );
+$un_tables  = array( $wpdb->posts, $wpdb->postmeta, $wpdb->terms, $wpdb->term_taxonomy, $wpdb->term_relationships, $wpdb->options, $wpdb->usermeta );
 $un_engines = $wpdb->get_col( "SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('" . implode( "','", $un_tables ) . "')" );
 $un_count   = fn() => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'slim_snippet'" );
 $un_options = "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name IN ( 'slim_snippets_active', 'slim_snippets_testing', 'slim_snippets_version', 'slim_snippets_delete_data' )";
@@ -766,6 +766,7 @@ if ( count( $un_tables ) === count( $un_engines ) && array( 'InnoDB' ) === array
 	wp_set_object_terms( $un_id, 'slim check uninstall', 'slim_snippet_tag' );
 	$un_made    = array( count( wp_get_post_revisions( $un_id ) ) > 0, count( wp_get_object_terms( $un_id, 'slim_snippet_tag' ) ) );
 	update_option( 'slim_snippets_delete_data', true );
+	update_user_meta( $slim_admin, 'slim_snippets_sort', 'title_asc' );
 	defined( 'WP_UNINSTALL_PLUGIN' ) || define( 'WP_UNINSTALL_PLUGIN', plugin_basename( SLIM_SNIPPETS_FILE ) );
 	include dirname( SLIM_SNIPPETS_FILE ) . '/uninstall.php';
 	$un_after   = array(
@@ -775,13 +776,14 @@ if ( count( $un_tables ) === count( $un_engines ) && array( 'InnoDB' ) === array
 		(int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->term_relationships} WHERE object_id = {$un_id}" ),
 		(int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->term_taxonomy} WHERE taxonomy = 'slim_snippet_tag'" ),
 		(int) $wpdb->get_var( $un_options ),
+		(int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->usermeta} WHERE meta_key = 'slim_snippets_sort'" ),
 	);
 	$wpdb->query( 'ROLLBACK' );
 	wp_cache_flush();
 	$un_restored = array( $un_count(), (int) $wpdb->get_var( $un_options ) );
 	$check(
-		array( true, 1 ) === $un_made && array( 0, 0, 0, 0, 0, 0 ) === $un_after && $un_before === $un_restored,
-		'uninstall deletes snippets, revisions, meta, tag links, tags and options (rolled back): ' . wp_json_encode( array( $un_made, $un_after, $un_before, $un_restored ) )
+		array( true, 1 ) === $un_made && array( 0, 0, 0, 0, 0, 0, 0 ) === $un_after && $un_before === $un_restored,
+		'uninstall deletes snippets, revisions, meta, tag links, tags, options and Sort order (rolled back): ' . wp_json_encode( array( $un_made, $un_after, $un_before, $un_restored ) )
 	);
 } else {
 	echo 'SKIP uninstall: a table is not InnoDB, so it cannot be rolled back: ' . wp_json_encode( $un_engines ) . "\n";
@@ -1626,6 +1628,7 @@ $safe_ran  = 0;
 $safe_id   = $make( "\$GLOBALS['slim_check_safe'] = ( \$GLOBALS['slim_check_safe'] ?? 0 ) + 1;" );
 $safe_only = fn() => array( array( $safe_id, 'global', "\$GLOBALS['slim_check_safe'] = ( \$GLOBALS['slim_check_safe'] ?? 0 ) + 1;" ) );
 add_filter( 'pre_option_slim_snippets_active', $safe_only );
+$safe_uri                            = $_SERVER['REQUEST_URI'] ?? null;
 $_REQUEST['slim-snippets-safe-mode'] = '1';
 $_SERVER['REQUEST_URI']              = '/wp-admin/edit.php?post_type=slim_snippet&slim-snippets-safe-mode=1';
 slim_snippets_run();
@@ -1638,11 +1641,82 @@ slim_snippets_run();
 $safe_sub = $GLOBALS['slim_check_safe'] ?? 0;
 wp_set_current_user( $admin );
 unset( $_REQUEST['slim-snippets-safe-mode'], $GLOBALS['slim_check_safe'] );
+// Later checks run queries, which read the request URI.
+$_SERVER['REQUEST_URI'] = $safe_uri;
+if ( null === $safe_uri ) {
+	unset( $_SERVER['REQUEST_URI'] );
+}
 remove_filter( 'pre_option_slim_snippets_active', $safe_only );
 $check(
 	0 === $safe_admin && 1 === $safe_sub && false !== strpos( $safe_notice, 'safe mode is on' )
 	&& false !== strpos( $safe_notice, 'href="/wp-admin/edit.php?post_type=slim_snippet">Turn off safe mode' ),
 	'safe mode runs no snippet, says so, and links out of it: ' . wp_json_encode( array( $safe_admin, $safe_sub, $safe_notice ) )
+);
+
+// 64. The Sort order screen option sorts the snippets list, and marks that
+// column's arrow, until a column heading is clicked. Recently Active and
+// search results keep their own order. No choice, or one that is not in the
+// list, is ID, newest first. The choices are in alphabetical order, and only a
+// listed choice with Screen Options' nonce is saved.
+require_once ABSPATH . 'wp-admin/includes/post.php';
+$sort_was   = get_user_meta( $slim_admin, 'slim_snippets_sort', true );
+$sort_order = function ( $sort, $get = array() ) use ( $slim_admin, $wpdb ) {
+	global $wp_query;
+	null === $sort ? delete_user_meta( $slim_admin, 'slim_snippets_sort' ) : update_user_meta( $slim_admin, 'slim_snippets_sort', $sort );
+	$_GET = $get + array( 'post_type' => 'slim_snippet' );
+	wp_edit_posts_query( $_GET );
+	$marked = array_filter( apply_filters( 'manage_edit-slim_snippet_sortable_columns', array() ), 'is_array' );
+	$_GET   = array();
+	$by     = trim( preg_replace( '/\s+/', ' ', strstr( strstr( $wp_query->request, 'ORDER BY' ), 'LIMIT', true ) ) );
+	return array( str_replace( "{$wpdb->posts}.", '', $by ), $marked );
+};
+$sort_want = array(
+	'id_desc'       => array( 'ORDER BY ID DESC', array( 'slim_id' => array( 'ID', false, '', '', 'desc' ) ) ),
+	'id_asc'        => array( 'ORDER BY ID ASC', array( 'slim_id' => array( 'ID', false, '', '', 'asc' ) ) ),
+	'modified_desc' => array( 'ORDER BY post_modified DESC, post_title ASC', array( 'slim_modified' => array( 'modified', false, '', '', 'desc' ) ) ),
+	'modified_asc'  => array( 'ORDER BY post_modified ASC, post_title ASC', array( 'slim_modified' => array( 'modified', false, '', '', 'asc' ) ) ),
+	'title_asc'     => array( 'ORDER BY post_title ASC', array( 'title' => array( 'title', false, '', '', 'asc' ) ) ),
+	'title_desc'    => array( 'ORDER BY post_title DESC', array( 'title' => array( 'title', false, '', '', 'desc' ) ) ),
+	'priority_desc' => array( 'ORDER BY menu_order DESC, post_title ASC', array( 'slim_priority' => array( 'menu_order', false, '', '', 'desc' ) ) ),
+	'priority_asc'  => array( 'ORDER BY menu_order ASC, post_title ASC', array( 'slim_priority' => array( 'menu_order', false, '', '', 'asc' ) ) ),
+);
+$sort_got = array();
+foreach ( array_keys( $sort_want ) as $sort ) {
+	$sort_got[ $sort ] = $sort_order( $sort );
+}
+$sort_other = array(
+	'none'     => $sort_order( null ),
+	'invalid'  => $sort_order( 'bogus' ),
+	'inactive' => $sort_order( 'priority_asc', array( 'post_status' => 'draft' ) ),
+	'clicked'  => $sort_order( 'priority_asc', array( 'orderby' => 'title', 'order' => 'asc' ) ),
+	'search'   => $sort_order( 'priority_asc', array( 's' => 'slim check' ) ),
+	'recent'   => $sort_order( 'priority_asc', array( 'post_status' => 'draft', 'slim_recent' => '1' ) ),
+);
+// The panel's dropdown, with the current choice selected.
+$sort_html   = apply_filters( 'screen_settings', '', WP_Screen::get( 'edit-slim_snippet' ) );
+$sort_labels = preg_match_all( '#<option value="[a-z_]+"(?: selected=\'selected\')?>([^<]+)</option>#', $sort_html, $sort_m ) ? $sort_m[1] : array();
+$sort_abc    = $sort_labels;
+natcasesort( $sort_abc );
+// Saving: a listed choice with the nonce, then a choice not in the list, then a wrong nonce.
+$sort_saved = array();
+foreach ( array( array( 'title_desc', wp_create_nonce( 'screen-options-nonce' ) ), array( 'bogus', wp_create_nonce( 'screen-options-nonce' ) ), array( 'id_asc', 'nope' ) ) as list( $value, $nonce ) ) {
+	$_POST = array( 'slim_snippets_sort' => $value, 'screenoptionnonce' => $nonce );
+	slim_snippets_save_sort();
+	$sort_saved[] = get_user_meta( $slim_admin, 'slim_snippets_sort', true );
+}
+$_POST = array();
+'' === $sort_was ? delete_user_meta( $slim_admin, 'slim_snippets_sort' ) : update_user_meta( $slim_admin, 'slim_snippets_sort', $sort_was );
+$check(
+	$sort_want === $sort_got
+	&& $sort_got['id_desc'] === $sort_other['none'] && $sort_got['id_desc'] === $sort_other['invalid']
+	&& $sort_got['priority_asc'] === $sort_other['inactive']
+	&& array( 'ORDER BY post_title ASC', array() ) === $sort_other['clicked']
+	&& false === strpos( $sort_other['search'][0], 'menu_order' ) && array() === $sort_other['search'][1]
+	&& array( 'ORDER BY post_modified DESC', array() ) === $sort_other['recent']
+	&& 8 === count( $sort_labels ) && array_values( $sort_abc ) === $sort_labels
+	&& preg_match( '#<legend>Sort order</legend><label for="slim-snippets-sort">Default order:</label> <select id="slim-snippets-sort" name="slim_snippets_sort">.*<option value="priority_asc" selected=\'selected\'>#', $sort_html )
+	&& array( 'title_desc', 'title_desc', 'title_desc' ) === $sort_saved,
+	'Sort order screen option: ' . wp_json_encode( array( $sort_got, $sort_other, $sort_labels, $sort_saved ) )
 );
 
 $slim_done = true;

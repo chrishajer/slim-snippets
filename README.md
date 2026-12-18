@@ -16,7 +16,7 @@ Slim Snippets keeps the parts of a snippets plugin that matter and leaves out th
 - **Duplicate** a snippet from the snippets list. The copy is inactive, with "(Copy)" after its name, and opens for editing.
 - **Bulk actions** on the snippets list: Activate, Deactivate, and Export.
 - **List views:** All, Active, Inactive, Recently Active (snippets deactivated in the last 7 days), and Trash.
-- **Sorting, search, and revisions**, using WordPress functionality.
+- **Sorting, search, and revisions**, using WordPress functionality. The Sort order screen option sets the order the snippets list opens in, for each user: by name, priority, ID, or last modified, in either direction. Clicking a column heading still sorts by that column. Searches and the Recently Active view keep their own order.
 - **Import and export as JSON** in the same format as Code Snippets, so you can move PHP, CSS, JavaScript, and HTML snippets between the two plugins in either direction. Import several files at once, and choose whether the snippets arrive inactive (the default), keep the status from the file, or are all activated.
 - **Migrate from Code Snippets** on the same site with one click: review and choose what will be copied, then Slim Snippets copies the selected snippets, deactivates the Code Snippets plugin, and activates the copies of its active snippets, except the ones the [FAQ](readme.txt) lists as copied inactive. The migration page also lists where Code Snippets shortcodes, blocks, widgets, or functions are used, so you can replace them first.
 - **Clean up.** By default, deleting the plugin keeps your snippets. An option on Snippets > Settings deletes all snippets and tags when the plugin is deleted.
@@ -61,7 +61,7 @@ From a clone of this repository (the `tests` folder is not in the release zip), 
 wp eval-file tests/check.php --user=<admin>
 ```
 
-It creates temporary snippets and users and checks activation, the run order, the runner's error handling, import and export, the migration from Code Snippets, revisions, tags, duplicating, the edit and list screens, the updater, the setting that deletes snippets when the plugin is deleted, and that the Activate, Deactivate, Duplicate, Export, Import, and Migrate actions refuse a bad link and users without permission, then deletes what it created.
+It creates temporary snippets and users and checks activation, the run order, the runner's error handling, import and export, the migration from Code Snippets, revisions, tags, duplicating, the edit and list screens, the snippets list's sort order, the updater, the setting that deletes snippets when the plugin is deleted, and that the Activate, Deactivate, Duplicate, Export, Import, and Migrate actions refuse a bad link and users without permission, then deletes what it created.
 
 ## Credits
 
