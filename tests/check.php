@@ -1476,5 +1476,48 @@ $check(
 	'no logged-out hooks, no snippet capabilities for Editor or Subscriber, bulk action refused: ' . wp_json_encode( array( $open, array_values( $caps ), $held, $bulk ) )
 );
 
+// 59. When GitHub answers with an error (rate limit, server error, a body that
+// is not JSON) or readme.txt cannot be read, no update is offered: without the
+// readme's Requires PHP, WordPress could install one the site cannot run. A
+// zip that fails to download after its signature was read is refused.
+$gh_api    = null;
+$gh_readme = null;
+$gh_reply  = function ( $code, $body = '' ) {
+	return array( 'response' => array( 'code' => $code, 'message' => '' ), 'body' => $body, 'headers' => array(), 'cookies' => array() );
+};
+$gh_mock   = function ( $pre, $args, $url ) use ( &$gh_api, &$gh_readme ) {
+	if ( false !== strpos( $url, 'raw.githubusercontent.com/chrishajer/slim-snippets/' ) ) {
+		return $gh_readme;
+	}
+	return false !== strpos( $url, 'api.github.com/repos/chrishajer/slim-snippets/releases/latest' ) ? $gh_api : $pre;
+};
+add_filter( 'pre_http_request', $gh_mock, 10, 3 );
+$gh_cases = array(
+	'rate limit'   => array( $gh_reply( 403, '{"message":"API rate limit exceeded"}' ), $gh_reply( 200, $slim_readme ) ),
+	'server error' => array( $gh_reply( 500, '' ), $gh_reply( 200, $slim_readme ) ),
+	'not JSON'     => array( $gh_reply( 200, '<html>' ), $gh_reply( 200, $slim_readme ) ),
+	'readme 404'   => array( $release( $zip ), $gh_reply( 404, '404: Not Found' ) ),
+	'readme down'  => array( $release( $zip ), new WP_Error( 'http_request_failed', 'down' ) ),
+	'all good'     => array( $release( $zip ), $gh_reply( 200, $slim_readme ) ),
+);
+$gh_got = array();
+foreach ( $gh_cases as $label => list( $gh_api, $gh_readme ) ) {
+	$offer            = slim_snippets_update_check( false, array(), $mine );
+	$gh_got[ $label ] = is_array( $offer ) ? $offer['version'] : $offer;
+}
+// The signature reads fine, then the zip download fails.
+$gh_zip   = function ( $pre, $args, $url ) use ( $gh_reply ) {
+	return '.sig' === substr( $url, -4 ) ? $gh_reply( 200, "c2ln\n" ) : new WP_Error( 'http_request_failed', 'zip down' );
+};
+remove_filter( 'pre_http_request', $gh_mock, 10 );
+add_filter( 'pre_http_request', $gh_zip, 10, 3 );
+$gh_down = slim_snippets_checked_download( false, $zip, $sig_up, $sig_mine );
+remove_filter( 'pre_http_request', $gh_zip, 10 );
+$check(
+	array( 'rate limit' => false, 'server error' => false, 'not JSON' => false, 'readme 404' => false, 'readme down' => false, 'all good' => '9.0.0' ) === $gh_got
+	&& is_wp_error( $gh_down ) && 'zip down' === $gh_down->get_error_message(),
+	'no update offered when GitHub fails; zip download failure refused: ' . wp_json_encode( array( $gh_got, is_wp_error( $gh_down ) ? $gh_down->get_error_message() : $gh_down ) )
+);
+
 $slim_done = true;
 echo $slim_fail ? "\n$slim_fail FAILED\n" : "\nALL PASSED\n";
