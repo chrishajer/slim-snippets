@@ -69,6 +69,8 @@ To move snippets from Code Snippets on another site, export them there and impor
 2. On this site, go to Snippets > Import / Export, upload the file, and choose the status after import.
 3. If you imported them inactive, activate the snippets you want, one at a time or with the Activate bulk action.
 
+A snippet that is already here, with the same name and code, is skipped, so importing a file again adds no copies.
+
 If the Code Snippets plugin is active on this site, use the migration above instead. While it is active, imported snippets stay inactive, so no snippet runs twice.
 
 = Why doesn't my PHP snippet's echo show up? =

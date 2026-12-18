@@ -289,11 +289,13 @@ foreach ( $want as $mode => $expect ) {
 	ob_start();
 	list( $counts, $notes ) = slim_snippets_import_files( array( array( 'snippets.json', $file ), array( 'other.json', array( 'nope' => 1 ) ) ), $mode );
 	$out = ob_get_clean();
+	// Deleted before the next mode, which would skip them as already here.
 	foreach ( get_posts( array( 'post_type' => 'slim_snippet', 'post_status' => array( 'publish', 'draft', 'trash' ), 'numberposts' => -1, 'fields' => 'ids' ) ) as $new_id ) {
 		if ( $new_id > $before ) {
-			$slim_made[] = $new_id;
+			wp_delete_post( $new_id, true );
 		}
 	}
+	slim_snippets_rebuild();
 	$got    = array( $counts['active'], $counts['inactive'], $counts['failed'], $counts['trash'], $counts['skipped'] - 1 );
 	$broken = 'inactive' !== $mode && preg_grep( '/^"imp broken" left inactive: /', $notes );
 	$check(
@@ -1517,6 +1519,130 @@ $check(
 	array( 'rate limit' => false, 'server error' => false, 'not JSON' => false, 'readme 404' => false, 'readme down' => false, 'all good' => '9.0.0' ) === $gh_got
 	&& is_wp_error( $gh_down ) && 'zip down' === $gh_down->get_error_message(),
 	'no update offered when GitHub fails; zip download failure refused: ' . wp_json_encode( array( $gh_got, is_wp_error( $gh_down ) ? $gh_down->get_error_message() : $gh_down ) )
+);
+
+// 60. Import reads only files PHP uploaded: a path to any other file (here
+// wp-config.php) is not read. It, a file that did not arrive (over PHP's
+// upload_max_filesize), and a file that is not JSON are named in the notice.
+// An empty file slot adds no note.
+$up_key   = 'slim_snippets_notices_' . $admin;
+$up_files = $_FILES;
+$_FILES   = array(
+	'slim_snippets_files' => array(
+		'name'     => array( 'config.json', 'big.json', '' ),
+		'tmp_name' => array( ABSPATH . 'wp-config.php', '', '' ),
+		'error'    => array( UPLOAD_ERR_OK, UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_NO_FILE ),
+	),
+);
+$_REQUEST['_wpnonce'] = wp_create_nonce( 'slim_snippets_import' );
+$before               = $latest();
+delete_transient( $up_key );
+add_filter( 'wp_redirect', $stop, 0 ); // Before WP-CLI's redirect warning.
+try {
+	do_action( 'admin_post_slim_snippets_import' );
+} catch ( RuntimeException $e ) {
+	unset( $e ); // The redirect after the import.
+}
+array_splice( $GLOBALS['wp_current_filter'], $depth );
+remove_filter( 'wp_redirect', $stop, 0 );
+$_FILES = $up_files;
+unset( $_REQUEST['_wpnonce'] );
+$up_notice = (array) get_transient( $up_key );
+$up_notes  = isset( $up_notice[0][2] ) ? (array) $up_notice[0][2] : array();
+delete_transient( $up_key );
+list( , $bad_notes ) = slim_snippets_import_files( array( array( 'bad.json', json_decode( '{"snippets": [', true ) ) ), 'inactive' );
+$check(
+	$before === $latest() && 'warning' === ( $up_notice[0][0] ?? '' )
+	&& array( '"config.json" could not be uploaded.', '"big.json" could not be uploaded.' ) === $up_notes
+	&& array( '"bad.json" is not a snippets export.' ) === $bad_notes,
+	'import reads only uploaded files; failed and malformed uploads are named: ' . wp_json_encode( array( $up_notice, $bad_notes ) )
+);
+
+// 61. A snippet already here (same name and code, active or inactive, line
+// endings ignored) is not imported again, also when it is in the same file
+// twice; an untitled one matches its "Snippet <ID>" copy. A snippet with the
+// same name and other code is imported.
+$rep_file = array(
+	'snippets' => array(
+		array( 'name' => 'rep one', 'code' => "// rep\n// one" ),
+		array( 'name' => '', 'code' => '// rep untitled' ),
+	),
+);
+$before = $latest();
+list( $rep_first ) = slim_snippets_import_files( array( array( 'rep.json', $rep_file ) ), 'active' );
+$rep_file['snippets'][0]['code'] = "// rep\r\n// one";
+$rep_file['snippets'][]           = array( 'name' => 'rep one', 'code' => '// rep other' );
+$rep_file['snippets'][]           = array( 'name' => 'rep one', 'code' => '// rep other' );
+list( $rep_again, $rep_notes ) = slim_snippets_import_files( array( array( 'rep.json', $rep_file ) ), 'active' );
+$rep_ids = array();
+foreach ( get_posts( array( 'post_type' => 'slim_snippet', 'post_status' => array( 'publish', 'draft' ), 'numberposts' => -1, 'fields' => 'ids' ) ) as $new_id ) {
+	if ( $new_id > $before ) {
+		$slim_made[] = $new_id;
+		$rep_ids[]   = $new_id;
+	}
+}
+$check(
+	2 === $rep_first['active'] && 1 === $rep_again['active'] && 3 === $rep_again['skipped'] && 3 === count( $rep_ids )
+	&& array( '"rep one": already in Slim Snippets', '"": already in Slim Snippets', '"rep one": already in Slim Snippets' ) === array_values( $rep_notes ),
+	'importing again skips snippets already here: ' . wp_json_encode( array( $rep_first, $rep_again, $rep_notes ) )
+);
+foreach ( $rep_ids as $id ) {
+	slim_snippets_set_status( $id, 'draft' );
+}
+
+// 62. Boundary values: priority 0 and 2147483647 are stored as is and order
+// the active list; an empty PHP or CSS snippet can be activated; a 1,000
+// character name and a 60,000 character description round-trip through
+// export and import.
+$edge_low  = $make( '// edge low', 'global', array( 'menu_order' => 0 ) );
+$edge_high = $make( '// edge high', 'global', array( 'menu_order' => 2147483647 ) );
+$edge_php  = $make( '' );
+$edge_css  = $make( '', 'site-css' );
+$edge_ok   = array();
+foreach ( array( $edge_low, $edge_high, $edge_php, $edge_css ) as $id ) {
+	$edge_ok[] = slim_snippets_activate( $id )[0];
+}
+$edge_order = array_values( array_intersect( array_column( (array) get_option( 'slim_snippets_active' ), 0 ), array( $edge_low, $edge_high ) ) );
+foreach ( array( $edge_low, $edge_high, $edge_php, $edge_css ) as $id ) {
+	slim_snippets_set_status( $id, 'draft' );
+}
+$edge_name = str_repeat( 'n', 1000 );
+$edge_desc = str_repeat( "description line\n", 3529 ) . 'end';
+$edge_long = $make( '// edge long', 'global', array( 'post_title' => $edge_name, 'post_excerpt' => $edge_desc ) );
+$edge_data = slim_snippets_export_data( array( $edge_long ) );
+list( , , $edge_copy ) = slim_snippets_import_snippet( $edge_data['snippets'][0] );
+$slim_made[] = $edge_copy;
+$check(
+	array( 'ok', 'ok', 'ok', 'ok' ) === $edge_ok && array( $edge_low, $edge_high ) === $edge_order
+	&& 0 === (int) get_post_field( 'menu_order', $edge_low ) && 2147483647 === (int) get_post_field( 'menu_order', $edge_high )
+	&& $edge_name === get_post_field( 'post_title', $edge_copy ) && $edge_desc === get_post_field( 'post_excerpt', $edge_copy ),
+	'boundary priorities, empty snippets, long name and description: ' . wp_json_encode( array( $edge_ok, $edge_order, strlen( get_post_field( 'post_excerpt', $edge_copy ) ) ) )
+);
+
+// 63. Safe mode, for a user who can manage snippets: the runner runs no
+// snippet, and every admin screen says so with a link that turns it off. A
+// Subscriber's request with the same parameter still runs snippets.
+$safe_ran  = 0;
+$safe_id   = $make( "\$GLOBALS['slim_check_safe'] = ( \$GLOBALS['slim_check_safe'] ?? 0 ) + 1;" );
+$safe_only = fn() => array( array( $safe_id, 'global', "\$GLOBALS['slim_check_safe'] = ( \$GLOBALS['slim_check_safe'] ?? 0 ) + 1;" ) );
+add_filter( 'pre_option_slim_snippets_active', $safe_only );
+$_REQUEST['slim-snippets-safe-mode'] = '1';
+$_SERVER['REQUEST_URI']              = '/wp-admin/edit.php?post_type=slim_snippet&slim-snippets-safe-mode=1';
+slim_snippets_run();
+$safe_admin = $GLOBALS['slim_check_safe'] ?? 0;
+ob_start();
+slim_snippets_admin_notices();
+$safe_notice = ob_get_clean();
+wp_set_current_user( $slim_users[1] );
+slim_snippets_run();
+$safe_sub = $GLOBALS['slim_check_safe'] ?? 0;
+wp_set_current_user( $admin );
+unset( $_REQUEST['slim-snippets-safe-mode'], $GLOBALS['slim_check_safe'] );
+remove_filter( 'pre_option_slim_snippets_active', $safe_only );
+$check(
+	0 === $safe_admin && 1 === $safe_sub && false !== strpos( $safe_notice, 'safe mode is on' )
+	&& false !== strpos( $safe_notice, 'href="/wp-admin/edit.php?post_type=slim_snippet">Turn off safe mode' ),
+	'safe mode runs no snippet, says so, and links out of it: ' . wp_json_encode( array( $safe_admin, $safe_sub, $safe_notice ) )
 );
 
 $slim_done = true;

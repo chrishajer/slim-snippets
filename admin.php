@@ -1377,6 +1377,27 @@ function slim_snippets_has_condition( $snippet ) {
 }
 
 /**
+ * Snippets here (active or inactive), keyed by name and code, to tell whether
+ * an import or migration would add a copy of one. Line endings are ignored:
+ * saving in the editor turns "\r\n" into "\n".
+ *
+ * @return array{0: callable, 1: WP_Post[]} The key function (name, code) and the snippets by key.
+ */
+function slim_snippets_copies() {
+	$key_of = fn( $name, $code ) => $name . "\0" . trim( str_replace( array( "\r\n", "\r" ), "\n", $code ) );
+	$have   = array();
+	foreach ( get_posts( array( 'post_type' => 'slim_snippet', 'post_status' => array( 'publish', 'draft' ), 'numberposts' => -1 ) ) as $post ) {
+		$have[ $key_of( $post->post_title, $post->post_content ) ] = $post;
+		// An untitled snippet was saved as "Snippet <ID>": it is still a copy of
+		// an untitled snippet with the same code.
+		if ( slim_snippets_default_title( $post->ID ) === $post->post_title ) {
+			$have[ $key_of( '', $post->post_content ) ] = $post;
+		}
+	}
+	return array( $key_of, $have );
+}
+
+/**
  * Import one snippet from Slim Snippets or Code Snippets export data, as an
  * inactive snippet (or into the Trash). Activating is up to the caller.
  *
@@ -1493,7 +1514,16 @@ function slim_snippets_import_files( $files, $status, $activate = true ) {
 	$counts = array_fill_keys( array( 'active', 'inactive', 'failed', 'trash', 'skipped' ), 0 );
 	$notes  = array();
 	$queue  = array();
+	// Importing a file again would add a second copy of each snippet, and an
+	// active copy that only adds hooks would run twice.
+	list( $key_of, $have ) = slim_snippets_copies();
 	foreach ( $files as list( $file, $data ) ) {
+		if ( false === $data ) {
+			++$counts['skipped'];
+			/* translators: %s: file name */
+			$notes[] = sprintf( __( '"%s" could not be uploaded.', 'slim-snippets' ), $file );
+			continue;
+		}
 		if ( ! isset( $data['snippets'] ) || ! is_array( $data['snippets'] ) ) {
 			++$counts['skipped'];
 			/* translators: %s: file name */
@@ -1508,7 +1538,19 @@ function slim_snippets_import_files( $files, $status, $activate = true ) {
 				$notes[] = sprintf( __( '"%s" has a snippet that is not valid.', 'slim-snippets' ), $file );
 				continue;
 			}
+			$name = sanitize_text_field( $snippet['name'] ?? '' );
+			$code = $snippet['code'] ?? '';
+			$key  = is_string( $code ) ? $key_of( $name, $code ) : '';
+			if ( isset( $have[ $key ] ) ) {
+				++$counts['skipped'];
+				/* translators: %s: snippet name */
+				$notes[] = sprintf( __( '"%s": already in Slim Snippets', 'slim-snippets' ), $name );
+				continue;
+			}
 			list( $state, $note, $id ) = slim_snippets_import_snippet( $snippet, $from_cs, 'keep' === $status );
+			if ( $id && $key ) {
+				$have[ $key ] = $id;
+			}
 			if ( 'imported' !== $state ) {
 				++$counts[ 'trash' === $state ? 'trash' : 'skipped' ];
 				$notes[] = $note;
@@ -1692,6 +1734,7 @@ function slim_snippets_import_page() {
 				<li><?php esc_html_e( 'Activating runs the usual checks. A snippet with an error, or one that declares a function or class that already exists, stays inactive and is listed in the notice.', 'slim-snippets' ); ?></li>
 				<li><?php esc_html_e( 'Run-once snippets are always imported inactive, so an import never runs them.', 'slim-snippets' ); ?></li>
 				<li><?php esc_html_e( 'Trashed snippets are not imported unless you keep the status from the file.', 'slim-snippets' ); ?></li>
+				<li><?php esc_html_e( 'A snippet that is already here, with the same name and code, is skipped.', 'slim-snippets' ); ?></li>
 				<li><strong><?php esc_html_e( 'Migrating from Code Snippets?', 'slim-snippets' ); ?></strong> <?php esc_html_e( 'If the Code Snippets plugin is active on this site, use Migrate from Code Snippets at the top of this page.', 'slim-snippets' ); ?></li>
 			</ul>
 			<?php submit_button( __( 'Import', 'slim-snippets' ) ); ?>
@@ -1723,10 +1766,12 @@ add_action(
 		$names = isset( $_FILES['slim_snippets_files']['name'] ) ? (array) $_FILES['slim_snippets_files']['name'] : array();
 		foreach ( isset( $_FILES['slim_snippets_files']['tmp_name'] ) ? (array) $_FILES['slim_snippets_files']['tmp_name'] : array() as $i => $tmp ) {
 			// phpcs:enable
-			if ( is_uploaded_file( $tmp ) ) {
-				$name    = isset( $names[ $i ] ) ? sanitize_text_field( $names[ $i ] ) : '';
-				$files[] = array( $name, json_decode( (string) file_get_contents( $tmp ), true ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local uploaded file.
+			$name = isset( $names[ $i ] ) ? sanitize_text_field( $names[ $i ] ) : '';
+			if ( '' === $name && '' === $tmp ) {
+				continue; // No file chosen.
 			}
+			// A file over PHP's upload_max_filesize arrives with an error and no tmp file.
+			$files[] = array( $name, is_uploaded_file( $tmp ) ? json_decode( (string) file_get_contents( $tmp ), true ) : false ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local uploaded file.
 		}
 
 		// While Code Snippets is active it still runs the originals: an active copy
@@ -1805,24 +1850,7 @@ function slim_snippets_cs_plan( $rows = null, $pro = null ) {
 
 	// Snippets already copied (same name and code) are not copied again. Values
 	// are a Slim Snippets post, or the index of an earlier row of this plan.
-	$have  = array();
-	$posts = get_posts(
-		array(
-			'post_type'   => 'slim_snippet',
-			'post_status' => array( 'publish', 'draft' ),
-			'numberposts' => -1,
-		)
-	);
-	// Line endings are ignored: saving in the editor turns "\r\n" into "\n".
-	$key_of = fn( $name, $code ) => $name . "\0" . trim( str_replace( array( "\r\n", "\r" ), "\n", $code ) );
-	foreach ( $posts as $post ) {
-		$have[ $key_of( $post->post_title, $post->post_content ) ] = $post;
-		// An untitled snippet was saved as "Snippet <ID>": it is still a copy of
-		// an untitled Code Snippets snippet with the same code.
-		if ( slim_snippets_default_title( $post->ID ) === $post->post_title ) {
-			$have[ $key_of( '', $post->post_content ) ] = $post;
-		}
-	}
+	list( $key_of, $have ) = slim_snippets_copies();
 	// A network-active Code Snippets is not deactivated here, so nothing may be activated.
 	$can_activate = ! defined( 'CODE_SNIPPETS_FILE' ) || ! is_plugin_active_for_network( plugin_basename( CODE_SNIPPETS_FILE ) );
 	// CSS and JavaScript snippets are Pro features: the free plugin keeps them,
