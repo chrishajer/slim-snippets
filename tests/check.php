@@ -1628,6 +1628,7 @@ $safe_ran  = 0;
 $safe_id   = $make( "\$GLOBALS['slim_check_safe'] = ( \$GLOBALS['slim_check_safe'] ?? 0 ) + 1;" );
 $safe_only = fn() => array( array( $safe_id, 'global', "\$GLOBALS['slim_check_safe'] = ( \$GLOBALS['slim_check_safe'] ?? 0 ) + 1;" ) );
 add_filter( 'pre_option_slim_snippets_active', $safe_only );
+$safe_uri                            = $_SERVER['REQUEST_URI'] ?? null;
 $_REQUEST['slim-snippets-safe-mode'] = '1';
 $_SERVER['REQUEST_URI']              = '/wp-admin/edit.php?post_type=slim_snippet&slim-snippets-safe-mode=1';
 slim_snippets_run();
@@ -1640,6 +1641,11 @@ slim_snippets_run();
 $safe_sub = $GLOBALS['slim_check_safe'] ?? 0;
 wp_set_current_user( $admin );
 unset( $_REQUEST['slim-snippets-safe-mode'], $GLOBALS['slim_check_safe'] );
+// Later checks run queries, which read the request URI.
+$_SERVER['REQUEST_URI'] = $safe_uri;
+if ( null === $safe_uri ) {
+	unset( $_SERVER['REQUEST_URI'] );
+}
 remove_filter( 'pre_option_slim_snippets_active', $safe_only );
 $check(
 	0 === $safe_admin && 1 === $safe_sub && false !== strpos( $safe_notice, 'safe mode is on' )
