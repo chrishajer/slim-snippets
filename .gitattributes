@@ -6,3 +6,6 @@
 /.coderabbit.yaml export-ignore
 /scripts export-ignore
 /.github export-ignore
+/CLAUDE.md export-ignore
+/REVIEW.md export-ignore
+/.claude export-ignore
