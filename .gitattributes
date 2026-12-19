@@ -4,3 +4,5 @@
 /.gitattributes export-ignore
 /.gitignore export-ignore
 /.coderabbit.yaml export-ignore
+/scripts export-ignore
+/.github export-ignore
