@@ -1591,6 +1591,102 @@ $check(
 foreach ( $rep_ids as $id ) {
 	slim_snippets_set_status( $id, 'draft' );
 }
+// Names are kept as typed: "<head>", two spaces, and "%20" stay, and only
+// control characters such as a line break become a space. A snippet is still
+// skipped as a copy of its own export, and of a snippet imported before 1.9.0,
+// whose name lost that text. Migrate keeps names the same way.
+$rep_raw  = $make( '// rep raw name', 'global', array( 'post_title' => 'rep <head>  meta %20 x' ) );
+$rep_back = slim_snippets_export_data( array( $rep_raw ) );
+$rep_old  = $make( '// rep old import', 'global', array( 'post_title' => 'rep meta x' ) );
+$before   = $latest();
+list( $rep_raw_counts, $rep_raw_notes ) = slim_snippets_import_files(
+	array(
+		array( 'rep-raw.json', $rep_back ),
+		array(
+			'rep-new.json',
+			array(
+				'snippets' => array(
+					array( 'name' => 'rep <head>  meta %20 x', 'code' => '// rep old import' ),
+					array( 'name' => " rep <b>new</b>  %41\nline\t ", 'code' => '// rep new name' ),
+				),
+			),
+		),
+	),
+	'inactive'
+);
+$rep_raw_new = array();
+foreach ( get_posts( array( 'post_type' => 'slim_snippet', 'post_status' => array( 'publish', 'draft' ), 'numberposts' => -1, 'fields' => 'ids' ) ) as $new_id ) {
+	if ( $new_id > $before ) {
+		$slim_made[]   = $new_id;
+		$rep_raw_new[] = $new_id;
+	}
+}
+$rep_cs = slim_snippets_cs_plan( array( $cs_row( "rep <i>cs</i>\r\nname", '// rep cs name', 1 ) ) );
+$check(
+	2 === $rep_raw_counts['skipped'] && 1 === count( $rep_raw_new )
+	&& 'rep <b>new</b>  %41 line' === get_post_field( 'post_title', $rep_raw_new[0] ?? 0 )
+	&& array( '"rep <head>  meta %20 x": already in Slim Snippets', '"rep <head>  meta %20 x": already in Slim Snippets' ) === array_values( $rep_raw_notes )
+	&& 'rep <i>cs</i> name' === $rep_cs[0]['snippet']['name'],
+	'imported and migrated names are kept as typed; copies are still skipped: ' . wp_json_encode( array( $rep_raw_counts, $rep_raw_notes, get_post_field( 'post_title', $rep_raw_new[0] ?? 0 ), $rep_cs[0]['snippet']['name'] ) )
+);
+// Two snippets with the same code whose names match once compared: the
+// active one is the copy, whatever their dates, so Migrate does not activate
+// the inactive one and run the code twice.
+$rep_draft = $make( '// rep pair', 'global', array( 'post_title' => 'rep pair <x>', 'post_date' => '2001-01-01 00:00:00' ) );
+$rep_live  = $make( '// rep pair', 'global', array( 'post_title' => 'rep pair' ) );
+slim_snippets_set_status( $rep_live, 'publish' );
+$rep_pair = slim_snippets_cs_plan( array( $cs_row( 'rep pair', '// rep pair', 1 ) ) );
+slim_snippets_set_status( $rep_live, 'draft' );
+$check(
+	'skip' === $rep_pair[0]['result'] && 0 === $rep_pair[0]['existing'],
+	'an active snippet is the copy over an older inactive one with the same name and code: ' . wp_json_encode( $rep_pair[0] )
+);
+// A name imported before 1.9.0 kept control characters such as DEL; its export
+// still matches. With the title filters of a user who cannot post unfiltered
+// HTML (kses turns "&" into "&amp;"), importing again still finds the copy.
+$make( '// rep del', 'global', array( 'post_title' => "rep a\x7Fb" ) );
+$rep_del_file = array( 'snippets' => array( array( 'name' => "rep a\x7Fb", 'code' => '// rep del' ) ) );
+// A control byte that kses deletes, such as \x01, in a name imported before
+// 1.9.0: saved as is, and saved through kses, which deleted it.
+$make( '// rep ctrl', 'global', array( 'post_title' => "rep a\x01b" ) );
+$rep_del_file['snippets'][] = array( 'name' => "rep a\x01b", 'code' => '// rep ctrl' );
+$make( '// rep ctrl kses', 'global', array( 'post_title' => 'rep cd' ) );
+$rep_del_file['snippets'][] = array( 'name' => "rep c\x01d", 'code' => '// rep ctrl kses' );
+// Saved without the title filters, so "&" is stored as is.
+$make( '// rep raw amp', 'global', array( 'post_title' => 'rep c & d' ) );
+$rep_del_file['snippets'][] = array( 'name' => 'rep c & d', 'code' => '// rep raw amp' );
+// An encoded tag, tab, and space match the typed ones.
+$make( '// rep encoded', 'global', array( 'post_title' => "rep <head>\t meta" ) );
+$rep_del_file['snippets'][] = array( 'name' => 'rep &lt;head&gt;&#9;&#32;meta', 'code' => '// rep encoded' );
+kses_init_filters();
+// A name gets the same key as typed and as the title filters save it, so
+// whether a copy is found does not depend on who saved it or who imports.
+list( $rep_key_of ) = slim_snippets_copies();
+$rep_key_diff       = array();
+foreach ( array( "a\x01b", "a\tb", "a\x7Fb", 'R&D <tag', 'a <b c', 'a & <b', 'a > b <c', 'a </ b', 'Hook <script>x</script>', 'x <3 y', 'a < b', 'a <b>bold</b>', '<!-- c --> n', 'a <x y="1"> b', 'a &copy; b', 'a & b', 'a &foo; b', 'a <<b>> c', 'a > b', "Tom's", 'a "q" b', '<style>p{}</style> s', 'a <p onclick=x>t</p>' ) as $rep_name ) {
+	$rep_saved = wp_unslash( sanitize_post_field( 'post_title', wp_slash( $rep_name ), 0, 'db' ) );
+	if ( $rep_key_of( $rep_name, '' ) !== $rep_key_of( $rep_saved, '' ) ) {
+		$rep_key_diff[] = array( $rep_name, $rep_saved );
+	}
+}
+$rep_amp_file = array( 'snippets' => array( array( 'name' => 'rep a & b', 'code' => '// rep amp' ) ) );
+$before       = $latest();
+list( $rep_amp_first ) = slim_snippets_import_files( array( array( 'rep-amp.json', $rep_amp_file ) ), 'inactive' );
+list( $rep_amp_again ) = slim_snippets_import_files( array( array( 'rep-amp.json', $rep_amp_file ), array( 'rep-del.json', $rep_del_file ) ), 'inactive' );
+kses_remove_filters();
+$rep_amp_new = array();
+foreach ( get_posts( array( 'post_type' => 'slim_snippet', 'post_status' => array( 'publish', 'draft' ), 'numberposts' => -1, 'fields' => 'ids' ) ) as $new_id ) {
+	if ( $new_id > $before ) {
+		$slim_made[]   = $new_id;
+		$rep_amp_new[] = $new_id;
+	}
+}
+$rep_amp_id = $rep_amp_new[0] ?? 0;
+$check(
+	1 === $rep_amp_first['inactive'] && 'rep a &amp; b' === get_post_field( 'post_title', $rep_amp_id )
+	&& 6 === $rep_amp_again['skipped'] && 0 === $rep_amp_again['inactive'] && 1 === count( $rep_amp_new ) && ! $rep_key_diff,
+	'copies are found by the name as saved, also for a name with control characters: ' . wp_json_encode( array( $rep_amp_first, $rep_amp_again, get_post_field( 'post_title', $rep_amp_id ), $rep_key_diff ) )
+);
 
 // 62. Boundary values: priority 0 and 2147483647 are stored as is and order
 // the active list; an empty PHP or CSS snippet can be activated; a 1,000

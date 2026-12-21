@@ -1479,22 +1479,56 @@ function slim_snippets_has_condition( $snippet ) {
 /**
  * Snippets here (active or inactive), keyed by name and code, to tell whether
  * an import or migration would add a copy of one. Line endings are ignored:
- * saving in the editor turns "\r\n" into "\n".
+ * saving in the editor turns "\r\n" into "\n". Names are compared without
+ * control characters, tags, extra spaces, or "%xx" text, so a snippet imported
+ * before 1.9.0, when names lost them, still matches its export. Entities are
+ * decoded first, so "&" and "&amp;" match whether or not a name was saved with
+ * the title filters of a user who cannot post unfiltered HTML, and an encoded
+ * tag such as "&lt;head&gt;" is taken out like a typed one. Every name first
+ * gets the title filter kses applies for a user who cannot post unfiltered
+ * HTML, after slim_snippets_clean_name() (which takes out control characters
+ * as kses does, but keeps line breaks, tabs, and DEL as a space), so the key
+ * depends only on the name and code, not on who saved the snippet or who is
+ * signed in. When two snippets have the same key, an active one is
+ * kept, so Migrate never activates an inactive copy of code that already runs.
  *
  * @return array{0: callable, 1: WP_Post[]} The key function (name, code) and the snippets by key.
  */
 function slim_snippets_copies() {
-	$key_of = fn( $name, $code ) => $name . "\0" . trim( str_replace( array( "\r\n", "\r" ), "\n", $code ) );
+	$decode = fn( $text ) => html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+	$key_of = fn( $name, $code ) => $decode( sanitize_text_field( slim_snippets_clean_name( $decode( wp_kses( slim_snippets_clean_name( $name ), 'title_save_pre' ) ) ) ) ) . "\0" . trim( str_replace( array( "\r\n", "\r" ), "\n", $code ) );
 	$have   = array();
+	$add    = function ( $key, $post ) use ( &$have ) {
+		if ( ! isset( $have[ $key ] ) || 'publish' === $post->post_status ) {
+			$have[ $key ] = $post;
+		}
+	};
 	foreach ( get_posts( array( 'post_type' => 'slim_snippet', 'post_status' => array( 'publish', 'draft' ), 'numberposts' => -1 ) ) as $post ) {
-		$have[ $key_of( $post->post_title, $post->post_content ) ] = $post;
+		$add( $key_of( $post->post_title, $post->post_content ), $post );
 		// An untitled snippet was saved as "Snippet <ID>": it is still a copy of
 		// an untitled snippet with the same code.
 		if ( slim_snippets_default_title( $post->ID ) === $post->post_title ) {
-			$have[ $key_of( '', $post->post_content ) ] = $post;
+			$add( $key_of( '', $post->post_content ), $post );
 		}
 	}
 	return array( $key_of, $have );
+}
+
+/**
+ * A snippet name from an import file or Code Snippets, kept as typed, as the
+ * edit screen keeps it: only invalid UTF-8 and control characters are taken
+ * out. Line breaks, tabs, and DEL become a space. The other control
+ * characters are removed, as kses removes them (wp_kses_no_null()), so a
+ * name gets the same copy key whether or not kses saved it. WordPress still
+ * filters it when it is saved by a user who cannot post unfiltered HTML.
+ *
+ * @param mixed $name The name from the file or the Code Snippets table.
+ * @return string
+ */
+function slim_snippets_clean_name( $name ) {
+	$name = is_scalar( $name ) ? wp_check_invalid_utf8( (string) $name ) : '';
+	$name = (string) preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F]+/', '', $name );
+	return trim( (string) preg_replace( '/[\t\n\r\x7F]+/', ' ', $name ) );
 }
 
 /**
@@ -1512,7 +1546,7 @@ function slim_snippets_import_snippet( $snippet, $from_code_snippets = false, $k
 	// treated as missing.
 	$scope = $snippet['scope'] ?? 'global';
 	$scope = is_string( $scope ) ? $scope : '';
-	$name  = sanitize_text_field( isset( $snippet['name'] ) ? $snippet['name'] : '' );
+	$name  = slim_snippets_clean_name( $snippet['name'] ?? '' );
 	if ( ! empty( $snippet['trashed'] ) && ! $keep_trash ) {
 		/* translators: %s: snippet name */
 		return array( 'skipped', sprintf( __( '"%s": in the Trash when it was exported', 'slim-snippets' ), $name ), 0 );
@@ -1638,7 +1672,7 @@ function slim_snippets_import_files( $files, $status, $activate = true ) {
 				$notes[] = sprintf( __( '"%s" has a snippet that is not valid.', 'slim-snippets' ), $file );
 				continue;
 			}
-			$name = sanitize_text_field( $snippet['name'] ?? '' );
+			$name = slim_snippets_clean_name( $snippet['name'] ?? '' );
 			$code = $snippet['code'] ?? '';
 			$key  = is_string( $code ) ? $key_of( $name, $code ) : '';
 			if ( isset( $have[ $key ] ) ) {
@@ -1959,7 +1993,7 @@ function slim_snippets_cs_plan( $rows = null, $pro = null ) {
 
 	$plan = array();
 	foreach ( (array) $rows as $row ) {
-		$name     = sanitize_text_field( $row['name'] );
+		$name     = slim_snippets_clean_name( $row['name'] );
 		$status   = (int) $row['active'] < 0 ? 'trash' : ( (int) $row['active'] ? 'active' : 'inactive' );
 		// HTML snippets are not Pro-only: the free plugin runs them too.
 		$free_css = ! $pro && 'active' === $status && isset( SLIM_SNIPPETS_OUTPUT_HOOKS[ $row['scope'] ] ) && ! slim_snippets_is_html( $row['scope'] );
