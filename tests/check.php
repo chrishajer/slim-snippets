@@ -1646,9 +1646,12 @@ $check(
 // HTML (kses turns "&" into "&amp;"), importing again still finds the copy.
 $make( '// rep del', 'global', array( 'post_title' => "rep a\x7Fb" ) );
 $rep_del_file = array( 'snippets' => array( array( 'name' => "rep a\x7Fb", 'code' => '// rep del' ) ) );
-// A control byte that kses deletes, such as \x01, in a name imported before 1.9.0.
+// A control byte that kses deletes, such as \x01, in a name imported before
+// 1.9.0: saved as is, and saved through kses, which deleted it.
 $make( '// rep ctrl', 'global', array( 'post_title' => "rep a\x01b" ) );
 $rep_del_file['snippets'][] = array( 'name' => "rep a\x01b", 'code' => '// rep ctrl' );
+$make( '// rep ctrl kses', 'global', array( 'post_title' => 'rep cd' ) );
+$rep_del_file['snippets'][] = array( 'name' => "rep c\x01d", 'code' => '// rep ctrl kses' );
 // Saved without the title filters, so "&" is stored as is.
 $make( '// rep raw amp', 'global', array( 'post_title' => 'rep c & d' ) );
 $rep_del_file['snippets'][] = array( 'name' => 'rep c & d', 'code' => '// rep raw amp' );
@@ -1660,7 +1663,7 @@ kses_init_filters();
 // whether a copy is found does not depend on who saved it or who imports.
 list( $rep_key_of ) = slim_snippets_copies();
 $rep_key_diff       = array();
-foreach ( array( 'R&D <tag', 'a <b c', 'a & <b', 'a > b <c', 'a </ b', 'Hook <script>x</script>', 'x <3 y', 'a < b', 'a <b>bold</b>', '<!-- c --> n', 'a <x y="1"> b', 'a &copy; b', 'a & b', 'a &foo; b', 'a <<b>> c', 'a > b', "Tom's", 'a "q" b', '<style>p{}</style> s', 'a <p onclick=x>t</p>' ) as $rep_name ) {
+foreach ( array( "a\x01b", "a\tb", "a\x7Fb", 'R&D <tag', 'a <b c', 'a & <b', 'a > b <c', 'a </ b', 'Hook <script>x</script>', 'x <3 y', 'a < b', 'a <b>bold</b>', '<!-- c --> n', 'a <x y="1"> b', 'a &copy; b', 'a & b', 'a &foo; b', 'a <<b>> c', 'a > b', "Tom's", 'a "q" b', '<style>p{}</style> s', 'a <p onclick=x>t</p>' ) as $rep_name ) {
 	$rep_saved = wp_unslash( sanitize_post_field( 'post_title', wp_slash( $rep_name ), 0, 'db' ) );
 	if ( $rep_key_of( $rep_name, '' ) !== $rep_key_of( $rep_saved, '' ) ) {
 		$rep_key_diff[] = array( $rep_name, $rep_saved );
@@ -1681,7 +1684,7 @@ foreach ( get_posts( array( 'post_type' => 'slim_snippet', 'post_status' => arra
 $rep_amp_id = $rep_amp_new[0] ?? 0;
 $check(
 	1 === $rep_amp_first['inactive'] && 'rep a &amp; b' === get_post_field( 'post_title', $rep_amp_id )
-	&& 5 === $rep_amp_again['skipped'] && 0 === $rep_amp_again['inactive'] && 1 === count( $rep_amp_new ) && ! $rep_key_diff,
+	&& 6 === $rep_amp_again['skipped'] && 0 === $rep_amp_again['inactive'] && 1 === count( $rep_amp_new ) && ! $rep_key_diff,
 	'copies are found by the name as saved, also for a name with control characters: ' . wp_json_encode( array( $rep_amp_first, $rep_amp_again, get_post_field( 'post_title', $rep_amp_id ), $rep_key_diff ) )
 );
 

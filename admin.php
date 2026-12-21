@@ -1486,9 +1486,10 @@ function slim_snippets_has_condition( $snippet ) {
  * the title filters of a user who cannot post unfiltered HTML, and an encoded
  * tag such as "&lt;head&gt;" is taken out like a typed one. Every name first
  * gets the title filter kses applies for a user who cannot post unfiltered
- * HTML, after control characters become spaces (kses would delete them), so
- * the key depends only on the name and code, not on who saved the snippet or
- * who is signed in. When two snippets have the same key, an active one is
+ * HTML, after slim_snippets_clean_name() (which takes out control characters
+ * as kses does, but keeps line breaks, tabs, and DEL as a space), so the key
+ * depends only on the name and code, not on who saved the snippet or who is
+ * signed in. When two snippets have the same key, an active one is
  * kept, so Migrate never activates an inactive copy of code that already runs.
  *
  * @return array{0: callable, 1: WP_Post[]} The key function (name, code) and the snippets by key.
@@ -1515,16 +1516,19 @@ function slim_snippets_copies() {
 
 /**
  * A snippet name from an import file or Code Snippets, kept as typed, as the
- * edit screen keeps it: only invalid UTF-8 and control characters, such as
- * line breaks, are taken out. WordPress still filters it when it is saved by
- * a user who cannot post unfiltered HTML.
+ * edit screen keeps it: only invalid UTF-8 and control characters are taken
+ * out. Line breaks, tabs, and DEL become a space. The other control
+ * characters are removed, as kses removes them (wp_kses_no_null()), so a
+ * name gets the same copy key whether or not kses saved it. WordPress still
+ * filters it when it is saved by a user who cannot post unfiltered HTML.
  *
  * @param mixed $name The name from the file or the Code Snippets table.
  * @return string
  */
 function slim_snippets_clean_name( $name ) {
 	$name = is_scalar( $name ) ? wp_check_invalid_utf8( (string) $name ) : '';
-	return trim( (string) preg_replace( '/[\x00-\x1F\x7F]+/', ' ', $name ) );
+	$name = (string) preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F]+/', '', $name );
+	return trim( (string) preg_replace( '/[\t\n\r\x7F]+/', ' ', $name ) );
 }
 
 /**
