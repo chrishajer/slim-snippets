@@ -1591,20 +1591,55 @@ $check(
 foreach ( $rep_ids as $id ) {
 	slim_snippets_set_status( $id, 'draft' );
 }
-// A name saved in the editor keeps text that the import strips ("<head>", two
-// spaces, "%20"); its own export is still skipped as a copy.
+// Names are kept as typed: "<head>", two spaces, and "%20" stay, and only
+// control characters such as a line break become a space. A snippet is still
+// skipped as a copy of its own export, and of a snippet imported before 1.9.0,
+// whose name lost that text. Migrate keeps names the same way.
 $rep_raw  = $make( '// rep raw name', 'global', array( 'post_title' => 'rep <head>  meta %20 x' ) );
 $rep_back = slim_snippets_export_data( array( $rep_raw ) );
+$rep_old  = $make( '// rep old import', 'global', array( 'post_title' => 'rep meta x' ) );
 $before   = $latest();
-list( $rep_raw_counts, $rep_raw_notes ) = slim_snippets_import_files( array( array( 'rep-raw.json', $rep_back ) ), 'inactive' );
-$rep_raw_new = $latest() > $before ? $latest() : 0;
-if ( $rep_raw_new ) {
-	$slim_made[] = $rep_raw_new;
+list( $rep_raw_counts, $rep_raw_notes ) = slim_snippets_import_files(
+	array(
+		array( 'rep-raw.json', $rep_back ),
+		array(
+			'rep-new.json',
+			array(
+				'snippets' => array(
+					array( 'name' => 'rep <head>  meta %20 x', 'code' => '// rep old import' ),
+					array( 'name' => " rep <b>new</b>  %41\nline\t ", 'code' => '// rep new name' ),
+				),
+			),
+		),
+	),
+	'inactive'
+);
+$rep_raw_new = array();
+foreach ( get_posts( array( 'post_type' => 'slim_snippet', 'post_status' => array( 'publish', 'draft' ), 'numberposts' => -1, 'fields' => 'ids' ) ) as $new_id ) {
+	if ( $new_id > $before ) {
+		$slim_made[]   = $new_id;
+		$rep_raw_new[] = $new_id;
+	}
 }
+$rep_cs = slim_snippets_cs_plan( array( $cs_row( "rep <i>cs</i>\r\nname", '// rep cs name', 1 ) ) );
 $check(
-	'rep <head>  meta %20 x' === get_post_field( 'post_title', $rep_raw ) && 0 === $rep_raw_new && 1 === $rep_raw_counts['skipped']
-	&& array( '"rep meta x": already in Slim Snippets' ) === array_values( $rep_raw_notes ),
-	'importing again skips a snippet whose saved name the import would change: ' . wp_json_encode( array( $rep_raw_counts, $rep_raw_notes ) )
+	2 === $rep_raw_counts['skipped'] && 1 === count( $rep_raw_new )
+	&& 'rep <b>new</b>  %41 line' === get_post_field( 'post_title', $rep_raw_new[0] ?? 0 )
+	&& array( '"rep <head>  meta %20 x": already in Slim Snippets', '"rep <head>  meta %20 x": already in Slim Snippets' ) === array_values( $rep_raw_notes )
+	&& 'rep <i>cs</i> name' === $rep_cs[0]['snippet']['name'],
+	'imported and migrated names are kept as typed; copies are still skipped: ' . wp_json_encode( array( $rep_raw_counts, $rep_raw_notes, get_post_field( 'post_title', $rep_raw_new[0] ?? 0 ), $rep_cs[0]['snippet']['name'] ) )
+);
+// Two snippets with the same code whose names match once compared: the
+// active one is the copy, whatever their dates, so Migrate does not activate
+// the inactive one and run the code twice.
+$rep_draft = $make( '// rep pair', 'global', array( 'post_title' => 'rep pair <x>', 'post_date' => '2001-01-01 00:00:00' ) );
+$rep_live  = $make( '// rep pair', 'global', array( 'post_title' => 'rep pair' ) );
+slim_snippets_set_status( $rep_live, 'publish' );
+$rep_pair = slim_snippets_cs_plan( array( $cs_row( 'rep pair', '// rep pair', 1 ) ) );
+slim_snippets_set_status( $rep_live, 'draft' );
+$check(
+	'skip' === $rep_pair[0]['result'] && 0 === $rep_pair[0]['existing'],
+	'an active snippet is the copy over an older inactive one with the same name and code: ' . wp_json_encode( $rep_pair[0] )
 );
 
 // 62. Boundary values: priority 0 and 2147483647 are stored as is and order
