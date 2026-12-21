@@ -2,6 +2,16 @@
 
 Every release, newest first. `readme.txt` lists only the current release.
 
+= 1.9.0 | 2026-12-21 =
+* Added security enhancements.
+* Added a Sort order screen option to the snippets list.
+* Updated the code editor to load sooner.
+* Fixed importing blank or invalid snippet fields.
+* Fixed importing a file again adding copies of existing snippets.
+* Fixed the import notice not naming a file that did not upload.
+* Fixed snippet names losing text when imported or migrated.
+* Fixed an update being offered when its requirements could not be read.
+
 = 1.8.0 | 2026-12-13 =
 * Added Description, Installation, FAQ, and Credits tabs to the View details window.
 * Added accessibility improvements.

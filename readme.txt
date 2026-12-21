@@ -4,7 +4,7 @@ Tags: snippets, php, css, javascript, html
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.8.0
+Stable tag: 1.9.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -83,7 +83,7 @@ Add `define( 'SLIM_SNIPPETS_SAFE_MODE', true );` to `wp-config.php`, fix or deac
 
 = How do I get updates? =
 
-Slim Snippets updates from its releases on GitHub, not from WordPress.org. Update checks go to api.github.com and raw.githubusercontent.com without your site's address, and downloads come from github.com. The `Update URI` header stops WordPress.org from offering an unrelated plugin with the same name. An update whose zip does not match its release's signature is refused. A zip you upload yourself is not checked.
+Slim Snippets updates from its releases on GitHub, not from WordPress.org. Update checks go to api.github.com and raw.githubusercontent.com without your site's address, and downloads come from github.com. The `Update URI` header stops WordPress.org from offering an unrelated plugin with the same name. An update whose zip does not match its release's signature is refused while Slim Snippets is active. A zip you upload yourself is not checked.
 
 = Can I add snippets with WP-CLI? =
 
@@ -112,12 +112,14 @@ Thank you to the Code Snippets authors.
 
 == Changelog ==
 
-= 1.8.0 | 2026-12-13 =
-* Added Description, Installation, FAQ, and Credits tabs to the View details window.
-* Added accessibility improvements.
-* Updated the migration tables to say why each snippet is skipped or copied inactive.
-* Fixed HTML, CSS, and JavaScript snippets with PHP being activated and shown in the page.
-* Fixed a double colon in the error for a function or class that already exists.
-* Fixed the code box moving when the code editor loads.
+= 1.9.0 | 2026-12-21 =
+* Added security enhancements.
+* Added a Sort order screen option to the snippets list.
+* Updated the code editor to load sooner.
+* Fixed importing blank or invalid snippet fields.
+* Fixed importing a file again adding copies of existing snippets.
+* Fixed the import notice not naming a file that did not upload.
+* Fixed snippet names losing text when imported or migrated.
+* Fixed an update being offered when its requirements could not be read.
 
 Older versions are listed in `changelog.txt`.
