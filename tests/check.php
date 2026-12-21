@@ -1657,7 +1657,7 @@ kses_init_filters();
 // whether a copy is found does not depend on who saved it or who imports.
 list( $rep_key_of ) = slim_snippets_copies();
 $rep_key_diff       = array();
-foreach ( array( 'Hook <script>x</script>', 'x <3 y', 'a < b', 'a <b>bold</b>', '<!-- c --> n', 'a <x y="1"> b', 'a &copy; b', 'a & b', 'a &foo; b', 'a <<b>> c', 'a > b', "Tom's", 'a "q" b', '<style>p{}</style> s', 'a <p onclick=x>t</p>' ) as $rep_name ) {
+foreach ( array( 'R&D <tag', 'a <b c', 'a & <b', 'a > b <c', 'a </ b', 'Hook <script>x</script>', 'x <3 y', 'a < b', 'a <b>bold</b>', '<!-- c --> n', 'a <x y="1"> b', 'a &copy; b', 'a & b', 'a &foo; b', 'a <<b>> c', 'a > b', "Tom's", 'a "q" b', '<style>p{}</style> s', 'a <p onclick=x>t</p>' ) as $rep_name ) {
 	$rep_saved = wp_unslash( sanitize_post_field( 'post_title', wp_slash( $rep_name ), 0, 'db' ) );
 	if ( $rep_key_of( $rep_name, '' ) !== $rep_key_of( $rep_saved, '' ) ) {
 		$rep_key_diff[] = array( $rep_name, $rep_saved );
