@@ -1481,15 +1481,17 @@ function slim_snippets_has_condition( $snippet ) {
  * an import or migration would add a copy of one. Line endings are ignored:
  * saving in the editor turns "\r\n" into "\n". Names are compared without
  * control characters, tags, extra spaces, or "%xx" text, so a snippet imported
- * before 1.9.0, when names lost them, still matches its export. Pass a new
- * name through slim_snippets_stored_name() first. When two snippets have the same
+ * before 1.9.0, when names lost them, still matches its export. Entities are
+ * decoded, so "&" and "&amp;" match whether or not a name was saved with the
+ * title filters of a user who cannot post unfiltered HTML. Pass a new name
+ * through slim_snippets_stored_name() first. When two snippets have the same
  * key, an active one is kept, so Migrate never activates an inactive copy of
  * code that already runs.
  *
  * @return array{0: callable, 1: WP_Post[]} The key function (name, code) and the snippets by key.
  */
 function slim_snippets_copies() {
-	$key_of = fn( $name, $code ) => sanitize_text_field( slim_snippets_clean_name( $name ) ) . "\0" . trim( str_replace( array( "\r\n", "\r" ), "\n", $code ) );
+	$key_of = fn( $name, $code ) => html_entity_decode( sanitize_text_field( slim_snippets_clean_name( $name ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) . "\0" . trim( str_replace( array( "\r\n", "\r" ), "\n", $code ) );
 	$have   = array();
 	$add    = function ( $key, $post ) use ( &$have ) {
 		if ( ! isset( $have[ $key ] ) || 'publish' === $post->post_status ) {
