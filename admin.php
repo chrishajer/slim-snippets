@@ -1484,10 +1484,10 @@ function slim_snippets_has_condition( $snippet ) {
  * before 1.9.0, when names lost them, still matches its export. Entities are
  * decoded first, so "&" and "&amp;" match whether or not a name was saved with
  * the title filters of a user who cannot post unfiltered HTML, and an encoded
- * tag such as "&lt;head&gt;" is taken out like a typed one. Pass a new name
- * through slim_snippets_stored_name() first. When two snippets have the same
- * key, an active one is kept, so Migrate never activates an inactive copy of
- * code that already runs.
+ * tag such as "&lt;head&gt;" is taken out like a typed one. The key depends
+ * only on the name and code, not on who is signed in. When two snippets have
+ * the same key, an active one is kept, so Migrate never activates an inactive
+ * copy of code that already runs.
  *
  * @return array{0: callable, 1: WP_Post[]} The key function (name, code) and the snippets by key.
  */
@@ -1523,18 +1523,6 @@ function slim_snippets_copies() {
 function slim_snippets_clean_name( $name ) {
 	$name = is_scalar( $name ) ? wp_check_invalid_utf8( (string) $name ) : '';
 	return trim( (string) preg_replace( '/[\x00-\x1F\x7F]+/', ' ', $name ) );
-}
-
-/**
- * A new snippet's name as WordPress will save it, after the title filters
- * that wp_insert_post() runs. For a user who cannot post unfiltered HTML, they
- * change "&" to "&amp;", for example. Used to tell whether it is a copy.
- *
- * @param string $name A name from slim_snippets_clean_name().
- * @return string
- */
-function slim_snippets_stored_name( $name ) {
-	return wp_unslash( sanitize_post_field( 'post_title', wp_slash( $name ), 0, 'db' ) );
 }
 
 /**
@@ -1680,7 +1668,7 @@ function slim_snippets_import_files( $files, $status, $activate = true ) {
 			}
 			$name = slim_snippets_clean_name( $snippet['name'] ?? '' );
 			$code = $snippet['code'] ?? '';
-			$key  = is_string( $code ) ? $key_of( slim_snippets_stored_name( $name ), $code ) : '';
+			$key  = is_string( $code ) ? $key_of( $name, $code ) : '';
 			if ( isset( $have[ $key ] ) ) {
 				++$counts['skipped'];
 				/* translators: %s: snippet name */
@@ -2005,7 +1993,7 @@ function slim_snippets_cs_plan( $rows = null, $pro = null ) {
 		$free_css = ! $pro && 'active' === $status && isset( SLIM_SNIPPETS_OUTPUT_HOOKS[ $row['scope'] ] ) && ! slim_snippets_is_html( $row['scope'] );
 		$cond     = slim_snippets_has_condition( $row );
 		$active   = $can_activate && 'active' === $status && 'single-use' !== $row['scope'] && ! $free_css && ! $cond;
-		$key      = $key_of( slim_snippets_stored_name( $name ), $row['code'] );
+		$key      = $key_of( $name, $row['code'] );
 		$dup      = isset( $have[ $key ] ) ? $have[ $key ] : null;
 		$note     = '';
 		$existing = 0;

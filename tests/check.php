@@ -1653,6 +1653,16 @@ $rep_del_file['snippets'][] = array( 'name' => 'rep c & d', 'code' => '// rep ra
 $make( '// rep encoded', 'global', array( 'post_title' => "rep <head>\t meta" ) );
 $rep_del_file['snippets'][] = array( 'name' => 'rep &lt;head&gt;&#9;&#32;meta', 'code' => '// rep encoded' );
 kses_init_filters();
+// A name gets the same key as typed and as the title filters save it, so
+// whether a copy is found does not depend on who saved it or who imports.
+list( $rep_key_of ) = slim_snippets_copies();
+$rep_key_diff       = array();
+foreach ( array( 'Hook <script>x</script>', 'x <3 y', 'a < b', 'a <b>bold</b>', '<!-- c --> n', 'a <x y="1"> b', 'a &copy; b', 'a & b', 'a &foo; b', 'a <<b>> c', 'a > b', "Tom's", 'a "q" b', '<style>p{}</style> s', 'a <p onclick=x>t</p>' ) as $rep_name ) {
+	$rep_saved = wp_unslash( sanitize_post_field( 'post_title', wp_slash( $rep_name ), 0, 'db' ) );
+	if ( $rep_key_of( $rep_name, '' ) !== $rep_key_of( $rep_saved, '' ) ) {
+		$rep_key_diff[] = array( $rep_name, $rep_saved );
+	}
+}
 $rep_amp_file = array( 'snippets' => array( array( 'name' => 'rep a & b', 'code' => '// rep amp' ) ) );
 $before       = $latest();
 list( $rep_amp_first ) = slim_snippets_import_files( array( array( 'rep-amp.json', $rep_amp_file ) ), 'inactive' );
@@ -1668,8 +1678,8 @@ foreach ( get_posts( array( 'post_type' => 'slim_snippet', 'post_status' => arra
 $rep_amp_id = $rep_amp_new[0] ?? 0;
 $check(
 	1 === $rep_amp_first['inactive'] && 'rep a &amp; b' === get_post_field( 'post_title', $rep_amp_id )
-	&& 4 === $rep_amp_again['skipped'] && 0 === $rep_amp_again['inactive'] && 1 === count( $rep_amp_new ),
-	'copies are found by the name as saved, also for a name with control characters: ' . wp_json_encode( array( $rep_amp_first, $rep_amp_again, get_post_field( 'post_title', $rep_amp_id ) ) )
+	&& 4 === $rep_amp_again['skipped'] && 0 === $rep_amp_again['inactive'] && 1 === count( $rep_amp_new ) && ! $rep_key_diff,
+	'copies are found by the name as saved, also for a name with control characters: ' . wp_json_encode( array( $rep_amp_first, $rep_amp_again, get_post_field( 'post_title', $rep_amp_id ), $rep_key_diff ) )
 );
 
 // 62. Boundary values: priority 0 and 2147483647 are stored as is and order
