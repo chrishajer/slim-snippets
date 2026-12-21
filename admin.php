@@ -1479,7 +1479,9 @@ function slim_snippets_has_condition( $snippet ) {
 /**
  * Snippets here (active or inactive), keyed by name and code, to tell whether
  * an import or migration would add a copy of one. Line endings are ignored:
- * saving in the editor turns "\r\n" into "\n".
+ * saving in the editor turns "\r\n" into "\n". Imported and migrated names
+ * pass through sanitize_text_field(), so names here do too: a name saved in
+ * the editor can keep text such as "<head>" or two spaces.
  *
  * @return array{0: callable, 1: WP_Post[]} The key function (name, code) and the snippets by key.
  */
@@ -1487,7 +1489,7 @@ function slim_snippets_copies() {
 	$key_of = fn( $name, $code ) => $name . "\0" . trim( str_replace( array( "\r\n", "\r" ), "\n", $code ) );
 	$have   = array();
 	foreach ( get_posts( array( 'post_type' => 'slim_snippet', 'post_status' => array( 'publish', 'draft' ), 'numberposts' => -1 ) ) as $post ) {
-		$have[ $key_of( $post->post_title, $post->post_content ) ] = $post;
+		$have[ $key_of( sanitize_text_field( $post->post_title ), $post->post_content ) ] = $post;
 		// An untitled snippet was saved as "Snippet <ID>": it is still a copy of
 		// an untitled snippet with the same code.
 		if ( slim_snippets_default_title( $post->ID ) === $post->post_title ) {

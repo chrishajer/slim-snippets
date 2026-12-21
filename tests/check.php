@@ -1591,6 +1591,21 @@ $check(
 foreach ( $rep_ids as $id ) {
 	slim_snippets_set_status( $id, 'draft' );
 }
+// A name saved in the editor keeps text that the import strips ("<head>", two
+// spaces, "%20"); its own export is still skipped as a copy.
+$rep_raw  = $make( '// rep raw name', 'global', array( 'post_title' => 'rep <head>  meta %20 x' ) );
+$rep_back = slim_snippets_export_data( array( $rep_raw ) );
+$before   = $latest();
+list( $rep_raw_counts, $rep_raw_notes ) = slim_snippets_import_files( array( array( 'rep-raw.json', $rep_back ) ), 'inactive' );
+$rep_raw_new = $latest() > $before ? $latest() : 0;
+if ( $rep_raw_new ) {
+	$slim_made[] = $rep_raw_new;
+}
+$check(
+	'rep <head>  meta %20 x' === get_post_field( 'post_title', $rep_raw ) && 0 === $rep_raw_new && 1 === $rep_raw_counts['skipped']
+	&& array( '"rep meta x": already in Slim Snippets' ) === array_values( $rep_raw_notes ),
+	'importing again skips a snippet whose saved name the import would change: ' . wp_json_encode( array( $rep_raw_counts, $rep_raw_notes ) )
+);
 
 // 62. Boundary values: priority 0 and 2147483647 are stored as is and order
 // the active list; an empty PHP or CSS snippet can be activated; a 1,000
