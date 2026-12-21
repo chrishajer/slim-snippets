@@ -1486,16 +1486,16 @@ function slim_snippets_has_condition( $snippet ) {
  * the title filters of a user who cannot post unfiltered HTML, and an encoded
  * tag such as "&lt;head&gt;" is taken out like a typed one. Every name first
  * gets the title filter kses applies for a user who cannot post unfiltered
- * HTML, so the key depends only on the name and code, not on who saved the
- * snippet or who is signed in. When two snippets have
- * the same key, an active one is kept, so Migrate never activates an inactive
- * copy of code that already runs.
+ * HTML, after control characters become spaces (kses would delete them), so
+ * the key depends only on the name and code, not on who saved the snippet or
+ * who is signed in. When two snippets have the same key, an active one is
+ * kept, so Migrate never activates an inactive copy of code that already runs.
  *
  * @return array{0: callable, 1: WP_Post[]} The key function (name, code) and the snippets by key.
  */
 function slim_snippets_copies() {
 	$decode = fn( $text ) => html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-	$key_of = fn( $name, $code ) => $decode( sanitize_text_field( slim_snippets_clean_name( $decode( wp_kses( (string) $name, 'title_save_pre' ) ) ) ) ) . "\0" . trim( str_replace( array( "\r\n", "\r" ), "\n", $code ) );
+	$key_of = fn( $name, $code ) => $decode( sanitize_text_field( slim_snippets_clean_name( $decode( wp_kses( slim_snippets_clean_name( $name ), 'title_save_pre' ) ) ) ) ) . "\0" . trim( str_replace( array( "\r\n", "\r" ), "\n", $code ) );
 	$have   = array();
 	$add    = function ( $key, $post ) use ( &$have ) {
 		if ( ! isset( $have[ $key ] ) || 'publish' === $post->post_status ) {

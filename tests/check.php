@@ -1646,6 +1646,9 @@ $check(
 // HTML (kses turns "&" into "&amp;"), importing again still finds the copy.
 $make( '// rep del', 'global', array( 'post_title' => "rep a\x7Fb" ) );
 $rep_del_file = array( 'snippets' => array( array( 'name' => "rep a\x7Fb", 'code' => '// rep del' ) ) );
+// A control byte that kses deletes, such as \x01, in a name imported before 1.9.0.
+$make( '// rep ctrl', 'global', array( 'post_title' => "rep a\x01b" ) );
+$rep_del_file['snippets'][] = array( 'name' => "rep a\x01b", 'code' => '// rep ctrl' );
 // Saved without the title filters, so "&" is stored as is.
 $make( '// rep raw amp', 'global', array( 'post_title' => 'rep c & d' ) );
 $rep_del_file['snippets'][] = array( 'name' => 'rep c & d', 'code' => '// rep raw amp' );
@@ -1678,7 +1681,7 @@ foreach ( get_posts( array( 'post_type' => 'slim_snippet', 'post_status' => arra
 $rep_amp_id = $rep_amp_new[0] ?? 0;
 $check(
 	1 === $rep_amp_first['inactive'] && 'rep a &amp; b' === get_post_field( 'post_title', $rep_amp_id )
-	&& 4 === $rep_amp_again['skipped'] && 0 === $rep_amp_again['inactive'] && 1 === count( $rep_amp_new ) && ! $rep_key_diff,
+	&& 5 === $rep_amp_again['skipped'] && 0 === $rep_amp_again['inactive'] && 1 === count( $rep_amp_new ) && ! $rep_key_diff,
 	'copies are found by the name as saved, also for a name with control characters: ' . wp_json_encode( array( $rep_amp_first, $rep_amp_again, get_post_field( 'post_title', $rep_amp_id ), $rep_key_diff ) )
 );
 
