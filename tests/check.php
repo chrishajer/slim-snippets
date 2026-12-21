@@ -1641,6 +1641,30 @@ $check(
 	'skip' === $rep_pair[0]['result'] && 0 === $rep_pair[0]['existing'],
 	'an active snippet is the copy over an older inactive one with the same name and code: ' . wp_json_encode( $rep_pair[0] )
 );
+// A name imported before 1.9.0 kept control characters such as DEL; its export
+// still matches. With the title filters of a user who cannot post unfiltered
+// HTML (kses turns "&" into "&amp;"), importing again still finds the copy.
+$make( '// rep del', 'global', array( 'post_title' => "rep a\x7Fb" ) );
+$rep_del_file = array( 'snippets' => array( array( 'name' => "rep a\x7Fb", 'code' => '// rep del' ) ) );
+kses_init_filters();
+$rep_amp_file = array( 'snippets' => array( array( 'name' => 'rep a & b', 'code' => '// rep amp' ) ) );
+$before       = $latest();
+list( $rep_amp_first ) = slim_snippets_import_files( array( array( 'rep-amp.json', $rep_amp_file ) ), 'inactive' );
+list( $rep_amp_again ) = slim_snippets_import_files( array( array( 'rep-amp.json', $rep_amp_file ), array( 'rep-del.json', $rep_del_file ) ), 'inactive' );
+kses_remove_filters();
+$rep_amp_new = array();
+foreach ( get_posts( array( 'post_type' => 'slim_snippet', 'post_status' => array( 'publish', 'draft' ), 'numberposts' => -1, 'fields' => 'ids' ) ) as $new_id ) {
+	if ( $new_id > $before ) {
+		$slim_made[]   = $new_id;
+		$rep_amp_new[] = $new_id;
+	}
+}
+$rep_amp_id = $rep_amp_new[0] ?? 0;
+$check(
+	1 === $rep_amp_first['inactive'] && 'rep a &amp; b' === get_post_field( 'post_title', $rep_amp_id )
+	&& 2 === $rep_amp_again['skipped'] && 0 === $rep_amp_again['inactive'] && 1 === count( $rep_amp_new ),
+	'copies are found by the name as saved, also for a name with control characters: ' . wp_json_encode( array( $rep_amp_first, $rep_amp_again, get_post_field( 'post_title', $rep_amp_id ) ) )
+);
 
 // 62. Boundary values: priority 0 and 2147483647 are stored as is and order
 // the active list; an empty PHP or CSS snippet can be activated; a 1,000
