@@ -83,7 +83,7 @@ Add `define( 'SLIM_SNIPPETS_SAFE_MODE', true );` to `wp-config.php`, fix or deac
 
 = How do I get updates? =
 
-Slim Snippets updates from its releases on GitHub, not from WordPress.org. Update checks go to api.github.com and raw.githubusercontent.com without your site's address, and downloads come from github.com. The `Update URI` header stops WordPress.org from offering an unrelated plugin with the same name. An update whose zip does not match its release's signature is refused. A zip you upload yourself is not checked.
+Slim Snippets updates from its releases on GitHub, not from WordPress.org. Update checks go to api.github.com and raw.githubusercontent.com without your site's address, and downloads come from github.com. The `Update URI` header stops WordPress.org from offering an unrelated plugin with the same name. An update whose zip does not match its release's signature is refused while Slim Snippets is active. A zip you upload yourself is not checked.
 
 = Can I add snippets with WP-CLI? =
 
