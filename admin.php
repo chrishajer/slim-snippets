@@ -1869,6 +1869,15 @@ function slim_snippets_import_page() {
 				<li><?php esc_html_e( 'Run-once snippets are always imported inactive, so an import never runs them.', 'slim-snippets' ); ?></li>
 				<li><?php esc_html_e( 'Trashed snippets are not imported unless you keep the status from the file.', 'slim-snippets' ); ?></li>
 				<li><?php esc_html_e( 'A snippet with the same name and code as an active or inactive snippet in Slim Snippets is skipped.', 'slim-snippets' ); ?></li>
+				<li><strong><?php esc_html_e( 'Get ready-made snippets.', 'slim-snippets' ); ?></strong>
+					<?php
+					printf(
+						/* translators: %s: link to the Slim Snippets Library */
+						esc_html__( 'Read a snippet\'s code in the %s, then download its JSON file and upload it here.', 'slim-snippets' ),
+						'<a href="https://github.com/chrishajer/slim-snippets-library">' . esc_html__( 'Slim Snippets Library', 'slim-snippets' ) . '</a>'
+					);
+					?>
+				</li>
 				<li><strong><?php esc_html_e( 'Migrating from Code Snippets?', 'slim-snippets' ); ?></strong> <?php esc_html_e( 'If the Code Snippets plugin is active on this site, use Migrate from Code Snippets at the top of this page.', 'slim-snippets' ); ?></li>
 			</ul>
 			<?php submit_button( __( 'Import', 'slim-snippets' ) ); ?>
